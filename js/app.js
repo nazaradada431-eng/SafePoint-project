@@ -145,9 +145,11 @@
     const scaleMarkers = () => svg.querySelectorAll('.sh,.sg').forEach(marker => {
       const base = marker.dataset.baseTransform === undefined ? (marker.getAttribute('transform') || '') : marker.dataset.baseTransform;
       marker.dataset.baseTransform = base;
-      const visibleSize = scale <= 1 ? 1.25 + ((1 - scale) / 0.35) * 1.6 : 1.25 - ((scale - 1) / 3) * 0.1;
+      // размер значков: max отдаление (0.65) = 8.55, обычный вид (1) = 4, max приближение (4) = 2.85
+      const visibleSize = scale <= 1 ? 4 + ((1 - scale) / 0.35) * 4.55 : 4 - ((scale - 1) / 3) * 1.15;
+      svg.style.setProperty('--lk', 1 / visibleSize); // подписи укрытий не растут вместе со значками
       const inverse = visibleSize / scale, x = +(marker.dataset.zoomX || 0), y = +(marker.dataset.zoomY || 0);
-      const markerTransform = base ? base + ' scale(' + inverse + ')' : (scale === 1 ? '' : 'translate(' + x + ' ' + y + ') scale(' + inverse + ') translate(' + -x + ' ' + -y + ')');
+      const markerTransform = base ? base + ' scale(' + inverse + ')' : 'translate(' + x + ' ' + y + ') scale(' + inverse + ') translate(' + -x + ' ' + -y + ')';
       if (markerTransform) marker.setAttribute('transform', markerTransform); else marker.removeAttribute('transform');
     });
     const applyZoom = () => { svg.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'; scaleMarkers(); };
@@ -256,10 +258,11 @@
   function drawSigns(map, o) {
     o = o || {};
     if (!o.show) { map.L.signs.innerHTML = ''; return; }
-    let s = '';
+    let s = '', shown = 0;
     S.signs.signs.forEach(g => {
       const p = SP.pointer(g, !!o.acc), n = N[g.node];
       if (!p || !p.next) return;
+      if (shown++ % 2 && o.sel !== g.id) return; // показываем каждую вторую стрелку
       const q = dirPt(g.node, p.next), ang = Math.atan2(q.y - n.y, q.x - n.x), R0 = OSM ? 11 : 17, x = n.x + Math.cos(ang) * R0, y = n.y + Math.sin(ang) * R0;
       const cls = g.cond !== 'ok' ? (SP.signReadable(g) ? 'half' : 'dmg') : (g.overlay ? 'ovl' : 'ok');
       s += '<g class="sg ' + cls + (o.sel === g.id ? ' sel' : '') + '" data-sg="' + g.id + '" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + (ang * 180 / Math.PI).toFixed(0) + ')"><path d="M-7,-6 L8,0 L-7,6 Z"/>' + (g.dup ? '<circle r="2.4" cx="-10" cy="0" fill="#0f172a"/>' : '') + '<title>' + esc('Знак ' + g.code + ' → ' + shById(p.target).name + ', ' + m(p.dist) + (g.cond !== 'ok' ? ' (пошкоджено)' : '') + (g.overlay ? ' (накладка)' : '') + (g.dup ? ' · дубль' : '')) + '</title></g>';
@@ -467,7 +470,8 @@
     let mk = '';
     const me = r.phys ? r.phys.node : (r.route && r.screen === 'nav' ? r.route.steps[r.step].node : r.node);
     const p = N[me];
-    mk += '<circle class="you-pulse" cx="' + p.x + '" cy="' + p.y + '" r="10"/><circle class="' + (r.pin ? 'you pinned' : 'you') + '" cx="' + p.x + '" cy="' + p.y + '" r="9"/>';
+    if (!r.pin) mk += '<circle class="you-pulse" cx="' + p.x + '" cy="' + p.y + '" r="10"/>';
+    mk += '<circle class="you" cx="' + p.x + '" cy="' + p.y + '" r="9"/>';
     if (!r.phys && S.net.gps === 'bad' && r.loc === 'gps') { const g = N[appNode()]; mk += '<circle class="guess" cx="' + g.x + '" cy="' + g.y + '" r="40"/><text x="' + (g.x + 44) + '" y="' + g.y + '" font-size="12" fill="#ea580c" font-weight="700">GPS думає, що ви тут</text>'; }
     resMap.L.marks.innerHTML = mk;
     $('#resLegend').innerHTML = Object.entries(SP.STATES).map(([k, v]) => '<span><i class="dot" style="background:' + v.color + '"></i>' + v.label + '</span>').join('') +
