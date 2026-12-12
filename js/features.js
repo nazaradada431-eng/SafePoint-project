@@ -227,6 +227,18 @@
     sheet.classList.remove('full'); const s = A.shById(b.dataset.id); openCard(s.id); map.focus(...xy(s), 2);
   };
 
+  /* --- базовий вигляд: точка користувача, зум x2 --- */
+  const home = () => map.focus(here().x, here().y, 2);
+  let moved = false, shown = '';
+  // поки користувач сам не рухав карту, камера йде за його позицією (напр. коли прийшов GPS)
+  ['pointerdown', 'wheel'].forEach(t => host.addEventListener(t, () => { moved = true; }, { capture: true, passive: true }));
+  host.addEventListener('click', e => { if (e.target.closest('[data-zoom="reset"]')) home(); });
+  A.onRefresh = () => {
+    arrows();
+    const key = here().x + ',' + here().y;
+    if (!moved && key !== shown) { shown = key; home(); }
+  };
+
   applyObst(); applyStatus(); A.refresh();
   const q = new URLSearchParams(location.search), pt = (q.get('pt') || '').split(',').map(Number);
   if (pt.length === 2 && pt.every(Number.isFinite)) { place(...pt); if (A.shById(q.get('to'))) goTo(q.get('to')); }
