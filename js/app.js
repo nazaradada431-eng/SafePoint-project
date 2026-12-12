@@ -131,16 +131,16 @@
     host.innerHTML = ''; host.appendChild(svg);
     const zoom = document.createElement('div');
     zoom.className = 'map-zoom';
-    zoom.innerHTML = '<button type="button" data-zoom="in" aria-label="Приблизить карту">+</button><button type="button" data-zoom="out" aria-label="Отдалить карту">−</button><button type="button" data-zoom="reset" aria-label="Сбросить масштаб">Сброс</button>';
+    zoom.innerHTML = '<button type="button" data-zoom="in" aria-label="Приблизить карту">+</button><button type="button" data-zoom="out" aria-label="Отдалить карту">−</button><button type="button" data-zoom="reset" aria-label="Сбросить масштаб">⟲</button>';
     host.appendChild(zoom);
     let scale = 1, panX = 0, panY = 0, drag = null, pinch = null, suppressMapClick = false, longPressTimer = null, longPressFired = false;
-    const setMapPoint = (clientX, clientY) => {
-      if (!h.point) return;
+    const setMapPoint = (clientX, clientY, handler) => {
+      if (!handler) return;
       const pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY;
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
       let best = null, bd = 1e9;
       Object.values(N).forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } });
-      h.point(best);
+      handler(best);
     };
     const scaleMarkers = () => svg.querySelectorAll('.sh,.sg').forEach(marker => {
       const base = marker.dataset.baseTransform === undefined ? (marker.getAttribute('transform') || '') : marker.dataset.baseTransform;
@@ -168,22 +168,25 @@
       else { scale = 1; panX = 0; panY = 0; applyZoom(); }
     });
     host.addEventListener('wheel', ev => { ev.preventDefault(); setZoomAt(scale * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); }, { passive: false });
-    if (h.point) svg.addEventListener('contextmenu', ev => { ev.preventDefault(); setMapPoint(ev.clientX, ev.clientY); });
+    let lastPointer = 'mouse';
+    // ПКМ мышью; на телефоне меню браузера только гасим, там работает таймер зажатия
+    if (h.pin) svg.addEventListener('contextmenu', ev => { ev.preventDefault(); if (lastPointer !== 'touch') setMapPoint(ev.clientX, ev.clientY, h.pin); });
     const pointers = new Map();
     const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     svg.addEventListener('pointerdown', ev => {
+      lastPointer = ev.pointerType;
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       svg.setPointerCapture(ev.pointerId);
       if (pointers.size === 1) {
         drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: panX, py: panY, moved: false };
-        if (ev.pointerType === 'touch' && h.point) {
+        if (ev.pointerType === 'touch' && h.pin) {
           longPressFired = false;
           longPressTimer = setTimeout(() => {
             if (pointers.size === 1 && drag && drag.id === ev.pointerId && !drag.moved) {
-              longPressFired = true; suppressMapClick = true; setMapPoint(ev.clientX, ev.clientY);
+              longPressFired = true; suppressMapClick = true; setMapPoint(ev.clientX, ev.clientY, h.pin);
             }
-          }, 2000);
+          }, 600);
         }
       }
       if (pointers.size === 2) {
@@ -231,7 +234,7 @@
       const sh = t.closest('[data-sh]'); if (sh && h.shelter) return h.shelter(sh.getAttribute('data-sh'));
       const sg = t.closest('[data-sg]'); if (sg && h.sign) return h.sign(sg.getAttribute('data-sg'));
       const e = t.closest('[data-e]'); if (e && h.edge) return h.edge(e.getAttribute('data-e'));
-      if (h.point) setMapPoint(ev.clientX, ev.clientY);
+      if (h.point) setMapPoint(ev.clientX, ev.clientY, h.point);
     });
     return { svg, L, host, scaleMarkers };
   }
@@ -352,7 +355,7 @@
     const gpsBad = S.net.gps === 'bad' && r.loc === 'gps';
     let h = '<div class="ph-h">Знайти укриття</div>' + dataBanner();
     h += '<div class="loc"><b>Місце:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
-      (r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : 'GPS, точність ±8 м') + '</small>' +
+      (r.loc === 'pin' ? 'Зафіксована точка' : r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : 'GPS, точність ±8 м') + '</small>' +
       (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Введіть код найближчого знака (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
       '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. Б-07"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
       '<small style="display:block;margin-top:4px">Торкніться карти або введіть код знака</small></div>';
@@ -413,7 +416,8 @@
     if (a === 'code') {
       const v = ($('#codeIn').value || '').trim().toUpperCase().replace(/\s/g, '').replace(/^([А-ЯІЇЄҐ])(\d)/, '$1-$2');
       const sg = S.signs.signs.find(g => g.code.toUpperCase() === v);
-      if (sg) { r.node = sg.node; r.loc = 'sign'; r.codeMsg = 'Знак ' + sg.code + ': ' + nodeName(sg.node); r.navNode = null; }
+      if (sg && r.pin) { r.codeMsg = 'Спочатку приберіть зафіксовану точку'; }
+      else if (sg) { r.node = sg.node; r.loc = 'sign'; r.codeMsg = 'Знак ' + sg.code + ': ' + nodeName(sg.node); r.navNode = null; }
       else r.codeMsg = 'Код не знайдено. Він надрукований унизу знака «УКРИТТЯ».';
     }
     if (a === 'find') { r.exclude = []; r.navNode = null; computeRoute(); r.screen = 'result'; r.showHidden = false; if (r.speak && r.route.go) speak(['Найближче перевірене укриття:', SP.spoken(r.route.go.s.name), SP.sayDist(r.route.go.d)]); }
@@ -463,7 +467,7 @@
     let mk = '';
     const me = r.phys ? r.phys.node : (r.route && r.screen === 'nav' ? r.route.steps[r.step].node : r.node);
     const p = N[me];
-    mk += '<circle class="you-pulse" cx="' + p.x + '" cy="' + p.y + '" r="10"/><circle class="you" cx="' + p.x + '" cy="' + p.y + '" r="9"/>';
+    mk += '<circle class="you-pulse" cx="' + p.x + '" cy="' + p.y + '" r="10"/><circle class="' + (r.pin ? 'you pinned' : 'you') + '" cx="' + p.x + '" cy="' + p.y + '" r="9"/>';
     if (!r.phys && S.net.gps === 'bad' && r.loc === 'gps') { const g = N[appNode()]; mk += '<circle class="guess" cx="' + g.x + '" cy="' + g.y + '" r="40"/><text x="' + (g.x + 44) + '" y="' + g.y + '" font-size="12" fill="#ea580c" font-weight="700">GPS думає, що ви тут</text>'; }
     resMap.L.marks.innerHTML = mk;
     $('#resLegend').innerHTML = Object.entries(SP.STATES).map(([k, v]) => '<span><i class="dot" style="background:' + v.color + '"></i>' + v.label + '</span>').join('') +
@@ -611,7 +615,7 @@
     const s2 = shById(D.demoClosed);
     if (!S.net.power) setPower(true);
     setInternet(true); S.net.gps = 'ok';
-    r.node = D.start; r.loc = 'gps'; r.profile = 'standard'; r.dead = false; r.battery = 64; r.phys = null; r.exclude = []; r.navNode = null;
+    r.node = D.start; r.loc = 'gps'; r.profile = 'standard'; r.dead = false; r.battery = 64; r.phys = null; r.pin = null; r.exclude = []; r.navNode = null;
     if (d !== 3 && s2.ops.status === 'closed') { s2.ops = { status: 'open', hoursAgo: 1, by: 'responsible' }; delete s2.truthOpen; }
     if (d === 2) { setInternet(false); S.offlineHours = 3; }
     if (d === 3 && s2.ops.status !== 'closed') { s2.ops = { status: 'closed', hoursAgo: 0, by: 'responsible', reason: 'затоплення' }; addLog('Відповідальна особа', s2.name + ': зачинено (затоплення)'); }
@@ -864,9 +868,20 @@
     if (tab === 'ctr') renderCtr();
   }
 
+  function moveTo(n, loc) {
+    const r = R(); r.node = n; r.loc = loc; r.codeMsg = ''; r.navNode = null;
+    if (r.screen !== 'home') { r.exclude = []; computeRoute(); r.screen = 'result'; }
+    refresh();
+  }
+
   reset();
   resMap = buildMap($('#resMap'), {
-    point: n => { const r = R(); if (r.phys) return; r.node = n; r.loc = 'gps'; r.codeMsg = ''; r.navNode = null; if (r.screen !== 'home') { r.exclude = []; computeRoute(); r.screen = 'result'; } refresh(); },
+    point: n => { const r = R(); if (r.phys || r.pin) return; moveTo(n, 'gps'); },
+    pin: n => {
+      const r = R(); if (r.phys) return;
+      if (r.pin) { const prev = r.pin; r.pin = null; moveTo(prev.node, prev.loc); toast('Фіксовану точку прибрано'); }
+      else { r.pin = { node: r.node, loc: r.loc }; moveTo(n, 'pin'); toast('Точку зафіксовано'); }
+    },
     sign: id => { const g = S.signs.signs.find(item => item.id === id), ptr = g && SP.pointer(g, SP.PROFILES[R().profile].access); if (g && ptr) toast('Знак ' + g.code + ' → ' + shById(ptr.target).name); },
     shelter: id => { const s = shById(id); toast(s.name + ' — ' + SP.STATES[SP.assess(s, appView().extraAge).state].label); }
   });
