@@ -133,6 +133,12 @@
     zoom.className = 'map-zoom';
     zoom.innerHTML = '<button type="button" data-zoom="in" aria-label="Приблизить карту">+</button><button type="button" data-zoom="out" aria-label="Отдалить карту">−</button><button type="button" data-zoom="reset" aria-label="Сбросить масштаб">⟲</button>';
     host.appendChild(zoom);
+    const filter = document.createElement('div');
+    filter.className = 'map-filter';
+    filter.innerHTML = [['signs', 'Стрілки'], ['shelters', 'Укриття'], ['lm', 'Орієнтири'], ['blocked', 'Перекриття'], ['names', 'Вулиці']]
+      .map(([k, t]) => '<label><input type="checkbox" data-layer="' + k + '" checked>' + t + '</label>').join('');
+    filter.addEventListener('change', ev => host.classList.toggle('hide-' + ev.target.dataset.layer, !ev.target.checked));
+    host.appendChild(filter);
     let scale = 1, panX = 0, panY = 0, drag = null, pinch = null, suppressMapClick = false, longPressTimer = null, longPressFired = false;
     const setMapPoint = (clientX, clientY, handler) => {
       if (!handler) return;
@@ -140,7 +146,7 @@
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
       let best = null, bd = 1e9;
       Object.values(N).forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } });
-      handler(best);
+      handler(best, p.x, p.y);
     };
     const scaleMarkers = () => svg.querySelectorAll('.sh,.sg').forEach(marker => {
       const base = marker.dataset.baseTransform === undefined ? (marker.getAttribute('transform') || '') : marker.dataset.baseTransform;
@@ -258,13 +264,15 @@
   function drawSigns(map, o) {
     o = o || {};
     if (!o.show) { map.L.signs.innerHTML = ''; return; }
-    let s = '', shown = 0;
+    let s = '', shown = 0, shownBad = 0;
     S.signs.signs.forEach(g => {
       const p = SP.pointer(g, !!o.acc), n = N[g.node];
       if (!p || !p.next) return;
-      if (shown++ % 2 && o.sel !== g.id) return; // показываем каждую вторую стрелку
       const q = dirPt(g.node, p.next), ang = Math.atan2(q.y - n.y, q.x - n.x), R0 = OSM ? 11 : 17, x = n.x + Math.cos(ang) * R0, y = n.y + Math.sin(ang) * R0;
       const cls = g.cond !== 'ok' ? (SP.signReadable(g) ? 'half' : 'dmg') : (g.overlay ? 'ovl' : 'ok');
+      // красные — каждая вторая, зелёные и жёлтые — каждая третья
+      const skip = cls === 'dmg' ? shownBad++ % 2 : shown++ % 3;
+      if (skip && o.sel !== g.id) return;
       s += '<g class="sg ' + cls + (o.sel === g.id ? ' sel' : '') + '" data-sg="' + g.id + '" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + (ang * 180 / Math.PI).toFixed(0) + ')"><path d="M-7,-6 L8,0 L-7,6 Z"/>' + (g.dup ? '<circle r="2.4" cx="-10" cy="0" fill="#0f172a"/>' : '') + '<title>' + esc('Знак ' + g.code + ' → ' + shById(p.target).name + ', ' + m(p.dist) + (g.cond !== 'ok' ? ' (пошкоджено)' : '') + (g.overlay ? ' (накладка)' : '') + (g.dup ? ' · дубль' : '')) + '</title></g>';
     });
     s = s.replace(/data-sg="([^"]+)" transform="([^"]+)"/g, 'data-sg="$1" data-zoom-x="0" data-zoom-y="0" transform="$2"');
@@ -466,10 +474,12 @@
     }
     if (r.phys && r.phys.trail.length > 1) s += '<path class="route phys" d="' + pathD(r.phys.trail) + '"/>';
     if (r.phys && r.phys.plan) s += '<path class="route phys plate" d="' + pathD([r.phys.node].concat(r.phys.plan)) + '"/>';
+    // пунктир от зафиксированной точки до ближайшего узла, откуда считается маршрут
+    if (r.pin && !r.phys && r.screen === 'result' && r.route && r.route.go) s += '<line class="pin-link" x1="' + r.pin.x + '" y1="' + r.pin.y + '" x2="' + N[r.node].x + '" y2="' + N[r.node].y + '"/>';
     resMap.L.route.innerHTML = s;
     let mk = '';
     const me = r.phys ? r.phys.node : (r.route && r.screen === 'nav' ? r.route.steps[r.step].node : r.node);
-    const p = N[me];
+    const p = r.pin && !r.phys && r.screen !== 'nav' ? r.pin : N[me];
     if (!r.pin) mk += '<circle class="you-pulse" cx="' + p.x + '" cy="' + p.y + '" r="10"/>';
     mk += '<circle class="you" cx="' + p.x + '" cy="' + p.y + '" r="9"/>';
     if (!r.phys && S.net.gps === 'bad' && r.loc === 'gps') { const g = N[appNode()]; mk += '<circle class="guess" cx="' + g.x + '" cy="' + g.y + '" r="40"/><text x="' + (g.x + 44) + '" y="' + g.y + '" font-size="12" fill="#ea580c" font-weight="700">GPS думає, що ви тут</text>'; }
@@ -915,10 +925,10 @@
 
   reset();
   resMap = buildMap($('#resMap'), {
-    pin: n => {
+    pin: (n, x, y) => {
       const r = R(); if (r.phys) return;
       if (r.pin) { const prev = lastGeo || r.pin; r.pin = null; moveTo(prev.node, prev.loc); toast('Фіксовану точку прибрано'); }
-      else { r.pin = { node: r.node, loc: r.loc }; moveTo(n, 'pin'); toast('Точку зафіксовано'); }
+      else { r.pin = { node: r.node, loc: r.loc, x, y }; moveTo(n, 'pin'); toast('Точку зафіксовано'); }
     },
     sign: id => { const g = S.signs.signs.find(item => item.id === id), ptr = g && SP.pointer(g, SP.PROFILES[R().profile].access); if (g && ptr) toast('Знак ' + g.code + ' → ' + shById(ptr.target).name); },
     shelter: id => { const s = shById(id); toast(s.name + ' — ' + SP.STATES[SP.assess(s, appView().extraAge).state].label); }
