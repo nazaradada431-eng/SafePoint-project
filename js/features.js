@@ -63,12 +63,14 @@
 
   /* --- меню по утриманню / ПКМ --- */
   const menu = el('div', 'sp-menu'); menu.hidden = true; document.body.appendChild(menu);
-  let cursor = { x: 0, y: 0 };
+  let cursor = { x: 0, y: 0 }, armed = false;
+  // відпускання пальця після утримання не повинно одразу натискати пункт меню
+  menu.addEventListener('pointerdown', () => { armed = true; });
   ['pointerdown', 'contextmenu'].forEach(t => host.addEventListener(t, e => { cursor = { x: e.clientX, y: e.clientY }; }, true));
   document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) menu.hidden = true; });
   A.onHold = (n, x, y) => {
-    menu.innerHTML = '';
-    const item = (t, fn) => { const b = el('button', '', t); b.onclick = () => { menu.hidden = true; fn(); }; menu.appendChild(b); };
+    menu.innerHTML = ''; armed = false;
+    const item = (t, fn) => { const b = el('button', '', t); b.onclick = () => { if (!armed) return; menu.hidden = true; fn(); }; menu.appendChild(b); };
     item('📍 Я тут', () => { A.setPin(n, x, y); draw(); });
     if (A.R().pin) item('Прибрати точку', () => { A.unpin(); draw(); });
     const near = edgeAt(x, y, D.edges.filter(e => A.S().blocked.has(e.id)));
@@ -161,7 +163,11 @@
 
   /* --- пошук: код знака або адреса --- */
   const search = el('div', 'sp-search', '<input placeholder="Вулиця, адреса або код знака" enterkeyhint="search"><button class="btn">Знайти</button><div></div>');
-  host.before(search);
+  A.onPhone = focused => {
+    const slot = $('#spSlot'); if (!slot) return;
+    slot.appendChild(search);
+    if (search.contains(focused)) focused.focus({ preventScroll: true });
+  };
   const input = search.querySelector('input'), found = search.querySelector('div');
   function norm(t) { return t.toUpperCase().replace(/[\s\-–—]/g, ''); }
   function place(x, y) { A.setPin(nearest(x, y), x, y); map.focus(x, y, 2); found.innerHTML = ''; draw(); }

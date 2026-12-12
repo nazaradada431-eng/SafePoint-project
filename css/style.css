@@ -431,3 +431,7 @@ svg.map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .direct{fill:none;stroke:#7c3aed;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.mgn{fill:none;stroke:#f0abfc;stroke-width:9;pointer-events:none}
 #resMap .L-signs{display:none}.hide-signs .L-sq{display:none}
 .sq{transform:scale(var(--zk,1));cursor:pointer}.sq rect{fill:#15803d;stroke:#fff;stroke-width:5}.sq .ar{fill:#fff}.sq text{display:none;fill:#14532d;stroke:#fff;stroke-width:4px;paint-order:stroke;font-size:15px;font-weight:800;text-anchor:middle;dominant-baseline:central}.near .sq text{display:block}
+#spSlot .sp-search{margin:8px 0 0}
+.map-filter-btn{display:none}
+@media (max-width:1000px){.map-filter-btn{display:block;position:absolute;left:8px;top:8px;z-index:4;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#174ea6;font-size:17px}
+.map-filter{display:none;top:44px;padding:3px 7px;font-size:11px}.map-filter.open{display:flex}}

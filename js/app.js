@@ -139,6 +139,11 @@
       .map(([k, t]) => '<label><input type="checkbox" data-layer="' + k + '" checked>' + t + '</label>').join('');
     filter.addEventListener('change', ev => host.classList.toggle('hide-' + ev.target.dataset.layer, !ev.target.checked));
     host.appendChild(filter);
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'map-filter-btn'; toggle.textContent = '☰'; toggle.setAttribute('aria-label', 'Фільтр карти');
+    toggle.onclick = () => filter.classList.toggle('open');
+    host.appendChild(toggle);
+    svg.addEventListener('pointerdown', () => filter.classList.remove('open'));
     let scale = 1, panX = 0, panY = 0, drag = null, pinch = null, suppressMapClick = false, longPressTimer = null, longPressFired = false;
     const setMapPoint = (clientX, clientY, handler) => {
       if (!handler) return;
@@ -194,7 +199,7 @@
             if (pointers.size === 1 && drag && drag.id === ev.pointerId && !drag.moved) {
               longPressFired = true; suppressMapClick = true; setMapPoint(ev.clientX, ev.clientY, h.pin);
             }
-          }, 1500);
+          }, 500);
         }
       }
       if (pointers.size === 2) {
@@ -207,7 +212,7 @@
     svg.addEventListener('pointermove', ev => {
       if (!pointers.has(ev.pointerId)) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      if (drag && drag.id === ev.pointerId && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 8) { clearTimeout(longPressTimer); longPressTimer = null; }
+      if (drag && drag.id === ev.pointerId && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > (ev.pointerType === 'touch' ? 14 : 8)) { clearTimeout(longPressTimer); longPressTimer = null; }
       if (pinch && pointers.size >= 2) {
         const [a, b] = [...pointers.values()], mid = midpoint(a, b), rect = host.getBoundingClientRect();
         const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), next = clampScale(pinch.scale * distance / pinch.distance);
@@ -219,7 +224,7 @@
       }
       if (drag && drag.id === ev.pointerId) {
         const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-        if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        if (Math.hypot(dx, dy) > (ev.pointerType === 'touch' ? 14 : 4)) drag.moved = true;
         if (drag.moved && scale > 1) { panX = drag.px + dx; panY = drag.py + dy; applyZoom(); }
       }
     });
@@ -237,7 +242,7 @@
     svg.addEventListener('pointerup', endPointer); svg.addEventListener('pointercancel', endPointer);
     const L = {}; ['gaps', 'flow', 'access', 'blocked', 'route', 'signs', 'shelters', 'marks', 'agents'].forEach(k => { L[k] = svg.querySelector('.L-' + k); });
     svg.addEventListener('click', ev => {
-      if (suppressMapClick) { ev.preventDefault(); ev.stopPropagation(); return; }
+      if (suppressMapClick) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
       const t = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
       const sh = t.closest('[data-sh]'); if (sh && h.shelter) return h.shelter(sh.getAttribute('data-sh'));
       const sg = t.closest('[data-sg]'); if (sg && h.sign) return h.sign(sg.getAttribute('data-sg'));
@@ -365,7 +370,9 @@
     else if (r.screen === 'nav') h += phoneNav();
     h += '</div>';
     if (r.dead) h += '<div class="dead"><div style="color:#aaa;font-size:16px;font-weight:700">Телефон розряджений</div><div>Скористайтеся вуличними знаками «УКРИТТЯ». Вигляд з вулиці — під картою.</div><button class="btn" data-a="charge" style="margin-top:14px">Повернути заряд</button></div>';
+    const focused = document.activeElement;
     el.innerHTML = h;
+    if (app.onPhone) app.onPhone(focused);
   }
   function phoneHome() {
     const r = R();
@@ -374,8 +381,7 @@
     h += '<div class="loc"><b>Місце:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
       (r.loc === 'pin' ? 'Зафіксована точка' : r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : r.geoAcc ? 'GPS, точність ±' + r.geoAcc + ' м' : 'Приклад позиції: геолокацію ще не отримано') + '</small>' +
       (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Введіть код найближчого знака (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
-      '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. S-04"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
-      '<small style="display:block;margin-top:4px">Утримуйте карту (на ПК — ПКМ) або введіть код знака</small></div>';
+      '<div id="spSlot"></div></div>';
     h += '<div style="font-size:12.5px;font-weight:600;margin-top:6px">Маршрут для</div><div class="chips">' +
       Object.entries(SP.PROFILES).map(([k, p]) => '<button class="chip ' + (r.profile === k ? 'on' : '') + '" data-a="prof" data-v="' + k + '">' + p.label + '</button>').join('') + '</div>';
     h += '<button class="bigbtn" data-a="find">Знайти укриття</button>';
