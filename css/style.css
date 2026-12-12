@@ -86,10 +86,10 @@ svg.map{display:block;width:100%;height:auto;user-select:none}
 .res-grid{display:grid;grid-template-columns:390px 1fr;gap:16px;align-items:start}
 .demo-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .demo-steps .btn{font-size:12.5px}
-.phone{width:375px;height:740px;border-radius:44px;background:#0b0f14;padding:12px;box-shadow:0 18px 50px #0003;position:sticky;top:76px}
-.screen{background:#fbfbfa;border-radius:34px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.phone{width:auto;height:auto;border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:0;box-shadow:none;position:static;min-width:0}
+.screen{background:#fff;border-radius:var(--radius);height:auto;overflow:visible;display:block;position:relative}
 .ph-st{display:flex;justify-content:space-between;padding:12px 22px 6px;font-size:12.5px;font-weight:600}
-.ph-body{flex:1;overflow:auto;padding:6px 16px 16px}
+.ph-body{padding:8px 14px 14px}
 .ph-h{font-size:22px;font-weight:800;margin:6px 0 2px;display:flex;align-items:center;gap:8px}
 .banner{border-radius:12px;padding:9px 11px;font-size:12.5px;margin:8px 0;line-height:1.35}
 .banner.ok{background:#e8f6ee;color:#0f5132}
@@ -196,6 +196,39 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 .arch .ln{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#ah)}
 .arch .ln.d{stroke-dasharray:5 4}
 @media (max-width:1250px){.ctr-grid{grid-template-columns:1fr 1fr}.ctr-grid>.detail{grid-column:span 2}.res-grid{grid-template-columns:1fr}.phone{position:static;margin:0 auto}.sv{grid-template-columns:1fr}}
+
+
+/* Touch friendly resident view */
+.btn,.chip{min-height:42px}
+.btn.sm{min-height:38px;padding:7px 11px}
+.bigbtn{min-height:54px}
+@media (min-width:1251px){
+  .res-grid{grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr)}
+  .res-grid>div:first-child{grid-column:1;grid-row:1}
+  .res-grid>.phone{grid-column:2;grid-row:1}
+}
+@media (max-width:680px){
+  html,body{font-size:15px}
+  header{position:relative}
+  .hd{gap:8px;padding:9px 12px}
+  .logo{font-size:16px}
+  nav.tabs{width:100%;overflow-x:auto;gap:5px;padding-bottom:2px;scrollbar-width:thin}
+  nav.tabs button{flex:0 0 auto;min-height:42px;padding:9px 12px}
+  .world{width:100%;margin:0;gap:6px}
+  .tg{min-height:40px;padding:7px 10px}
+  main{padding:10px 10px 28px}
+  .res-grid{gap:10px}
+  .mapbox{border-radius:10px}
+  .mapinfo{font-size:12px}
+  .legend{gap:8px;font-size:12px}
+  .phone{border-radius:10px}
+  .ph-st{padding:10px 12px 4px}
+  .ph-body{padding:8px 12px 14px}
+  .bigbtn{border-radius:12px;padding:14px;font-size:17px}
+  .row>.btn{flex:1 1 auto}
+  .codein input{min-width:0;min-height:44px}
+  .chip{padding:8px 12px}
+}
 
 /* ---------- OSM-карта ---------- */
 .osm .ground{fill:#efebe3}

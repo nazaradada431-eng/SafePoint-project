@@ -191,12 +191,12 @@
   function renderWorld() {
     const n = S.net;
     $('#world').innerHTML =
-      '<button class="tg ' + (n.internet ? '' : 'off') + '" data-w="net">' + (n.internet ? '🌐 Інтернет є' : '🚫 Немає інтернету') + '</button>' +
-      '<button class="tg ' + (n.power ? '' : 'off') + '" data-w="power">' + (n.power ? '⚡ Світло є' : '🕯 Блекаут') + '</button>' +
-      '<button class="tg ' + (n.gps === 'ok' ? '' : 'warn') + '" data-w="gps">' + (n.gps === 'ok' ? '📡 GPS точний' : '📡 GPS нестабільний') + '</button>' +
+      '<button class="tg ' + (n.internet ? '' : 'off') + '" data-w="net">' + (n.internet ? 'Інтернет є' : 'Немає інтернету') + '</button>' +
+      '<button class="tg ' + (n.power ? '' : 'off') + '" data-w="power">' + (n.power ? 'Світло є' : 'Блекаут') + '</button>' +
+      '<button class="tg ' + (n.gps === 'ok' ? '' : 'warn') + '" data-w="gps">' + (n.gps === 'ok' ? 'GPS точний' : 'GPS нестабільний') + '</button>' +
       (!n.internet ? '<label>без зв’язку <input type="range" min="0" max="60" step="1" value="' + S.offlineHours + '" data-w="hours"> <b>' + SP.fmtAge(S.offlineHours) + '</b></label>' : '') +
-      '<button class="tg plain" data-w="time" title="Прокрутити час: статуси старіють">⏩ +6 год</button>' +
-      '<button class="tg plain" data-w="reset">↺ Скинути</button>';
+      '<button class="tg plain" data-w="time" title="Прокрутити час: статуси старіють">+6 год</button>' +
+      '<button class="tg plain" data-w="reset">Скинути</button>';
   }
   $('#world').addEventListener('click', e => {
     const b = e.target.closest('[data-w]'); if (!b) return;
@@ -346,7 +346,7 @@
 
   function renderMapInfo() {
     const other = (window.SP_MAP === 'grid' ? '?' : '?map=grid') + (window.SP_FULL ? (window.SP_MAP === 'grid' ? 'full=1' : '&full=1') : '');
-    $('#mapInfo').innerHTML = '<span>🗺 <b>' + esc(D.town) + '</b>' + (OSM ? ' · <span class="testflag">укриття та їхні статуси — тестові, не офіційний перелік</span>' : '') + '</span><span>' + (D.attribution ? esc(D.attribution.split('.')[0]) + ' · ' : '') + '<a href="' + other + '">' + (window.SP_MAP === 'grid' ? 'Карта Вінниці (OSM)' : 'Умовна громада') + '</a></span>';
+    $('#mapInfo').innerHTML = '<span><b>' + esc(D.town) + '</b>' + (OSM ? ' · <span class="testflag">укриття та їхні статуси — тестові, не офіційний перелік</span>' : '') + '</span><span>' + (D.attribution ? esc(D.attribution.split('.')[0]) + ' · ' : '') + '<a href="' + other + '">' + (window.SP_MAP === 'grid' ? 'Карта Вінниці (OSM)' : 'Умовна громада') + '</a></span>';
   }
   function renderResMap() {
     const r = R(), v = appView();
