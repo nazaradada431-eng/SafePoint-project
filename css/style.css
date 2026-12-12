@@ -119,6 +119,9 @@ svg.map{display:block;width:100%;height:auto;user-select:none}
 .codein input{flex:1;border:1px solid var(--line);border-radius:8px;padding:7px;font:inherit;text-transform:uppercase}
 .hidden-list{font-size:12px}
 .hidden-list li{margin:4px 0}
+
+.prob-more{margin:2px 0 6px}
+.prob-more summary{font-size:12px;color:var(--muted);cursor:pointer}
 /* ---------- Physical street view ---------- */
 .street-view{margin-top:14px}
 .sv{display:grid;grid-template-columns:1fr 280px;gap:14px}

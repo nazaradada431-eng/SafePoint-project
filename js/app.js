@@ -230,7 +230,7 @@
   }
   function speak(parts) {
     const mode = SP.say(parts);
-    if (mode === 'none') toast('🔇 У цьому браузері немає українського голосу і не згенеровано офлайн-аудіо. Текст підказки — на екрані. Голос є в Edge, Safari (macOS/iOS), Chrome на Android.');
+    if (mode === 'none') toast('Український голос недоступний. Підказки будуть текстом.');
   }
   function trustBadge(a) { return '<span class="badge" style="background:' + SP.STATES[a.state].color + '">' + SP.STATES[a.state].label + '</span>'; }
   function dataBanner() {
@@ -419,7 +419,7 @@
     const nx = ptr && ptr.next ? N[ptr.next] : null;
     const e = nx ? graph.edge(sg.node, ptr.next) : null;
     const accP = SP.pointer(sg, true), stdP = SP.pointer(sg, false);
-    const accLine = accP && stdP && accP.target !== stdP.target ? '♿ ' + esc(shById(accP.target).name) + ' · ' + m(accP.dist) : (accP ? '♿ доступний маршрут' : '♿ доступного маршруту немає');
+    const accLine = accP && stdP && accP.target !== stdP.target ? 'Доступний: ' + esc(shById(accP.target).name) + ' · ' + m(accP.dist) : (accP ? 'Доступний маршрут' : 'Немає доступного маршруту');
     return '<div class="plate ' + (o.damaged ? 'damaged' : '') + '">' + (sg.overlay && !o.damaged ? '<span class="stk">НАКЛАДКА</span>' : '') +
       '<div class="pt"><span>⛨ УКРИТТЯ</span><span>' + esc(sg.code) + (o.dup ? ' · дубль' : '') + '</span></div>' +
       (t ? '<div class="pm"><span class="arr" style="transform:rotate(' + SP.bearing(n, dirPt(sg.node, ptr.next)).toFixed(0) + 'deg)">↑</span><div><b style="font-size:16px">' + esc(t.name) + '</b><br>' + m(ptr.dist) + ' · по ' + esc(e.street) + '</div></div>' : '<div class="pm">Знак закрито накладкою: укриття поруч недоступні</div>') +
@@ -428,7 +428,7 @@
   function renderStreet() {
     const el = $('#street'), r = R();
     if (!r.phys) {
-      el.innerHTML = '<h3>Вуличні знаки</h3><p class="muted">Як дістатися без смартфона.</p><button class="btn" data-p="start">Почати без телефону з поточного місця</button>';
+      el.innerHTML = '<h3>Вуличні знаки</h3><p class="muted">Як дістатися без смартфона.</p><button class="btn" data-p="start">Почати звідси</button>';
       return;
     }
     const p = r.phys, st = physState(), night = !S.net.power;
@@ -444,12 +444,12 @@
       } else {
         const t = st.plate ? shById(st.plate.target) : null;
         const ins = st.plate ? SP.instructions(graph, st.plate.path, t, D.landmarks).slice(0, -1).map(s => s.text.replace(/\.$/, '')).join(' → ') : '';
-        scene = '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">🚪 Двері зачинені' + (st.sh.accessible || !SP.PROFILES[r.profile].access ? '' : ' / вхід недоступний для крісла') + '</div>' +
+        scene = '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">Двері зачинені' + (st.sh.accessible || !SP.PROFILES[r.profile].access ? '' : ' / вхід недоступний для крісла') + '</div>' +
           (st.plate ? '<div class="plate door"><div class="pt"><span>ЯКЩО ЗАЧИНЕНО →</span><span>' + esc(st.sh.code) + '</span></div><div class="pm"><div><b style="font-size:16px">' + esc(t.name) + '</b><br>' + m(st.plate.dist) + '</div></div><div class="pf">' + esc(ins) + '</div></div>' : '<div class="rule">Таблички «якщо зачинено» немає — це укриття не входить до плану розмітки</div>');
         btn = st.plate ? '<button class="btn pri" data-p="plate">Йти за табличкою</button>' : '<button class="btn" data-p="go">Шукати далі</button>';
       }
     } else if (st.type === 'plate') {
-      scene = '<div class="rule">Ідете за маршрутом із таблички на дверях: ' + p.plan.length + ' відрізків до «' + esc(shById(p.goal).name) + '»</div>' + (st.detour ? '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">⛔ Ділянку з таблички перекрито — обхід сусідньою вулицею</div>' : '');
+      scene = '<div class="rule">Ідете за маршрутом із таблички на дверях: ' + p.plan.length + ' відрізків до «' + esc(shById(p.goal).name) + '»</div>' + (st.detour ? '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">Перекрито — обхід сусідньою вулицею</div>' : '');
       btn = '<button class="btn pri" data-p="go">Далі ▸</button>';
     } else if (st.type === 'nosign') {
       scene = '<div class="rule">Тут знака немає (поза зоною розмітки). Правило: йдіть прямо до наступного перехрестя і шукайте зелений знак.</div>';
@@ -459,11 +459,11 @@
       if (sg.cond !== 'ok') scene += plateHTML(sg, st.ptr, { damaged: true });
       if (st.readable) scene += (st.usingDup ? '<div class="muted" style="font-size:12px">На протилежному розі — дублюючий знак:</div>' : '') + plateHTML(sg, st.ptr, { dup: st.usingDup });
       else scene += '<div class="rule">Знак пошкоджено, дубля немає. Правило з інших знаків: <b>йдіть прямо до наступного перехрестя</b>.</div>';
-      if (!st.ptr) scene += '<div class="rule">Для вашого профілю на знаку немає доступного маршруту ♿ — рухайтесь прямо до наступного знака.</div>';
-      if (st.blockedNext) scene += '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">⛔ Знак веде через перекриту ділянку (завали). Обхід — сусідньою вулицею. <i>Центр управління має створити накладку.</i></div>';
+      if (!st.ptr) scene += '<div class="rule">Немає маршруту для вашого профілю. Йдіть прямо до наступного знака.</div>';
+      if (st.blockedNext) scene += '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">Прохід перекрито. Потрібна зміна знака в центрі.</div>';
       btn = '<button class="btn pri" data-p="go">' + (st.readable && !st.blockedNext ? 'Йти за знаком ▸' : 'Йти ▸') + '</button>';
     }
-    el.innerHTML = '<div class="row" style="justify-content:space-between"><h3 style="margin:0">Без телефону — вигляд з вулиці ' + (night ? '<small>(ніч, світла немає: знаки фотолюмінесцентні)</small>' : '') + '</h3><button class="btn sm" data-p="exit">Закрити</button></div>' +
+    el.innerHTML = '<div class="row" style="justify-content:space-between"><h3 style="margin:0">Без телефону — вигляд з вулиці ' + (night ? '<small>(ніч · знаки світяться)</small>' : '') + '</h3><button class="btn sm" data-p="exit">Закрити</button></div>' +
       '<div class="sv" style="margin-top:10px"><div class="scene ' + (night ? 'night' : '') + '"><div class="where">' + esc(nodeName(p.node)) + '</div>' + scene + '<div class="row">' + btn + '</div></div>' +
       '<div><div class="stat3"><div><b>' + m(p.dist) + '</b><small>пройдено</small></div><div><b>' + p.wrong + '</b><small>помилк. поворотів</small></div><div><b>' + (p.trail.length - 1) + '</b><small>перехресть</small></div></div>' +
       (info ? '<p>' + info + '</p>' : '') + '<b style="font-size:12px">Хронологія</b><ol class="physlog">' + p.log.map(l => '<li>' + esc(l) + '</li>').join('') + '</ol></div></div>';
@@ -481,11 +481,11 @@
         let next = st.next;
         if (st.type === 'shelter') { p.rejected.push(st.sh.id); next = graph.adj[p.node].map(x => x.to).find(o => o !== p.prev); }
         if (st.type === 'plate') {
-          if (st.detour) { p.log.push('⛔ Маршрут таблички перекрито — обхід до «' + shById(p.goal).name + '»'); const d = graph.dijkstra([{ node: shById(p.goal).node }], { blocked: S.blocked, accessible: SP.PROFILES[r.profile].access }); const q = []; let k = st.next; while (k && k !== shById(p.goal).node) { k = d.prev[k]; if (k) q.push(k); } p.plan = q; }
+          if (st.detour) { p.log.push('Перекрито — обхід до «' + shById(p.goal).name + '»'); const d = graph.dijkstra([{ node: shById(p.goal).node }], { blocked: S.blocked, accessible: SP.PROFILES[r.profile].access }); const q = []; let k = st.next; while (k && k !== shById(p.goal).node) { k = d.prev[k]; if (k) q.push(k); } p.plan = q; }
           else p.plan.shift();
         }
         if (st.type === 'sign') {
-          if (st.blockedNext) p.log.push('⛔ ' + st.sg.code + ': знак веде через завали — обхід');
+          if (st.blockedNext) p.log.push('' + st.sg.code + ': знак веде через завали — обхід');
           else if (!st.readable) { if (next !== st.correct) { p.wrong++; p.log.push('✕ ' + st.sg.code + ' пошкоджено — пішли прямо, це помилковий поворот'); } else p.log.push(st.sg.code + ' пошкоджено — пішли прямо (вгадали)'); }
           else p.log.push((st.usingDup ? 'Дубль ' : 'Знак ') + st.sg.code + ' → ' + shById(st.ptr.target).name + ', ' + m(st.ptr.dist));
         }
@@ -547,11 +547,11 @@
       '<div class="kpi"><b>' + Math.round(100 * (tot - ca.gaps.length) / tot) + '%</b><small>території ≤ 600 м до ♿-укриття</small></div>';
     const probs = SP.problems({ graph, shelters: sh, signsData: S.signs, blocked: S.blocked });
     $('#probCount').textContent = '(' + probs.length + ')';
-    $('#probs').innerHTML = probs.map((p, i) => '<div class="prob ' + p.sev + '"><div class="t" data-sel="' + p.kind + ':' + (p.ref || '') + '">' + esc(p.title) + '</div><div class="d">' + esc(p.detail) + '</div><div class="row">' +
+    $('#probs').innerHTML = probs.map((p, i) => '<div class="prob ' + p.sev + '"><div class="t" data-sel="' + p.kind + ':' + (p.ref || '') + '">' + esc(p.title) + '</div><details class="prob-more"><summary>Деталі</summary><div class="d">' + esc(p.detail) + '</div></details><div class="row">' +
       p.acts.map(a => '<button class="btn sm" data-act="' + a[0] + '" data-ref="' + (p.ref || '') + '">' + esc(a[1]) + '</button>').join('') + '</div></div>').join('') || '<p class="muted">Проблем немає</p>';
     // layers
     const Ly = S.ctr.layers;
-    $('#layers').innerHTML = '<b>Шари:</b>' + [['signs', 'Знаки'], ['gaps', 'Прогалини покриття'], ['access', 'Бар’єри доступності'], ['flow', 'Потоки (де дублювати)']].map(([k, l]) => '<label><input type="checkbox" data-ly="' + k + '" ' + (Ly[k] ? 'checked' : '') + '>' + l + '</label>').join('') + '<span class="muted">Клік по вулиці — перекрити/відкрити ділянку</span>';
+    $('#layers').innerHTML = '<b>Шари:</b>' + [['signs', 'Знаки'], ['gaps', 'Прогалини покриття'], ['access', 'Бар’єри доступності'], ['flow', 'Потоки (де дублювати)']].map(([k, l]) => '<label><input type="checkbox" data-ly="' + k + '" ' + (Ly[k] ? 'checked' : '') + '>' + l + '</label>').join('') + '<span class="muted">Натисніть вулицю, щоб змінити прохід</span>';
     const sel = S.ctr.sel || {};
     drawShelters(ctrMap, sh, 0, { sel: sel.kind === 'shelter' ? sel.id : null });
     drawSigns(ctrMap, { show: Ly.signs, sel: sel.kind === 'sign' ? sel.id : null });
@@ -562,13 +562,13 @@
     ctrMap.L.marks.innerHTML = Ly.signs ? diff.map(g => '<circle cx="' + N[g.node].x + '" cy="' + N[g.node].y + '" r="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="3 3"/>').join('') : '';
     if (sel.kind === 'edge') { const e = graph.eById[sel.id]; ctrMap.L.route.innerHTML = '<path class="route alt" d="' + pathD([e.a, e.b]) + '"/>'; } else ctrMap.L.route.innerHTML = '';
     $('#ctrLegend').innerHTML = Object.entries(SP.STATES).map(([k, v]) => '<span><i class="dot" style="background:' + v.color + '"></i>' + v.label + '</span>').join('') +
-      '<span>▶ знак: <b style="color:#15803d">цілий</b> / <b style="color:#f59e0b">пошкодж., є дубль</b> / <b style="color:#dc2626">пошкодж.</b> / <b style="color:#7c3aed">накладка</b>; ⦿ — потрібна накладка</span><span style="color:#dc2626">● прогалина ≤500 м</span><span style="color:#9333ea">● прогалина ♿</span>';
+      '<span>Знак: <b style="color:#15803d">цілий</b> / <b style="color:#f59e0b">пошкодж., є дубль</b> / <b style="color:#dc2626">пошкодж.</b> / <b style="color:#7c3aed">накладка</b>; ⦿ — потрібна накладка</span><span style="color:#dc2626">● прогалина ≤500 м</span><span style="color:#9333ea">● прогалина ♿</span>';
     renderDetail(); renderTable(); renderPlan(diff, cs, ca); renderInbox();
     $('#log').innerHTML = S.log.slice().reverse().map(l => '<li><b>' + l.t + '</b> · ' + esc(l.who) + ': ' + esc(l.what) + '</li>').join('');
   }
   function renderDetail() {
     const sel = S.ctr.sel, el = $('#detail');
-    if (!sel) { el.innerHTML = '<h3>Деталі</h3><p class="muted">Оберіть укриття, знак або проблему на карті чи в черзі.</p><p class="muted" style="font-size:12.5px">Центр бачить <b>живі</b> дані. Навігатор мешканців бачить їх миттєво онлайн або після відновлення зв’язку, якщо працює з кешу.</p>'; return; }
+    if (!sel) { el.innerHTML = '<h3>Деталі</h3><p class="muted">Оберіть укриття, знак або проблему на карті чи в черзі.</p><p class="muted" style="font-size:12.5px"></p>'; return; }
     if (sel.kind === 'shelter') {
       const s = shById(sel.id), a = SP.assess(s, 0);
       const pointing = S.signs.signs.filter(g => { const p = SP.pointer(g, false); return p && p.target === s.id; }).length;
