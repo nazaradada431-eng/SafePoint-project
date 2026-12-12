@@ -366,6 +366,7 @@
     const world = document.getElementById('world'), hd = document.querySelector('.hd');
     hd.insertBefore(btn, world);
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (standalone) btn.remove(); // в установленном приложении кнопка не нужна
     let deferred = null;
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });
     btn.addEventListener('click', async () => {
