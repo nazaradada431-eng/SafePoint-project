@@ -345,7 +345,7 @@
   function currentNavNode() { const r = R(); if (r.route && r.screen === 'nav') return r.route.steps[r.step].node; return r.node; }
 
   function renderMapInfo() {
-    const other = window.SP_MAP === 'grid' ? '?' : '?map=grid';
+    const other = (window.SP_MAP === 'grid' ? '?' : '?map=grid') + (window.SP_FULL ? (window.SP_MAP === 'grid' ? 'full=1' : '&full=1') : '');
     $('#mapInfo').innerHTML = '<span>🗺 <b>' + esc(D.town) + '</b>' + (OSM ? ' · <span class="testflag">укриття та їхні статуси — тестові, не офіційний перелік</span>' : '') + '</span><span>' + (D.attribution ? esc(D.attribution.split('.')[0]) + ' · ' : '') + '<a href="' + other + '">' + (window.SP_MAP === 'grid' ? 'Карта Вінниці (OSM)' : 'Умовна громада') + '</a></span>';
   }
   function renderResMap() {
@@ -776,6 +776,6 @@
   simMap = buildMap($('#simMap'), {});
   renderDemo(); renderSimList();
   refresh();
-  setTimeout(() => computeResults(false), 300);
+  if (window.SP_FULL) { document.querySelectorAll('#tabs .extra').forEach(b => { b.hidden = false; }); setTimeout(() => computeResults(false), 300); }
   window.SP_onVoices = () => renderPhone();
 })();
