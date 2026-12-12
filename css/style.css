@@ -225,3 +225,81 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 .mapinfo a{color:#0f5132;font-weight:700}
 .testflag{background:#fff3cd;color:#7a5600;border:1px solid #f0d58a;border-radius:6px;padding:2px 8px;font-weight:600}
 .voice{font-size:11.5px;color:var(--muted);margin-top:6px}
+
+/* ================= Адаптивність ================= */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:1250px){
+  .res-grid{grid-template-columns:390px 1fr}
+  .phone{position:sticky;top:76px;margin:0}
+}
+@media (max-width:1000px){
+  .res-grid{grid-template-columns:1fr}
+  .phone{position:static;margin:0 auto}
+  .ctr-grid,.sim-grid,.two{grid-template-columns:1fr}
+  .ctr-grid>.detail{grid-column:auto}
+  .probs{max-height:420px}
+  .hd{gap:10px}
+  .world{margin-left:0;width:100%}
+  .bar{grid-template-columns:170px 1fr 48px}
+  .doc{padding:22px 22px}
+  .doc .toc{columns:1}
+  .doc table.t{display:block;overflow-x:auto}
+}
+@media (max-width:640px){
+  html,body{font-size:14px}
+  header{position:static}
+  .hd{padding:8px 10px;gap:8px}
+  .logo small{display:none}
+  nav.tabs{width:100%;overflow-x:auto;scrollbar-width:none}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs button{white-space:nowrap;padding:7px 10px;font-size:13px}
+  .world{overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;scrollbar-width:none}
+  .world::-webkit-scrollbar{display:none}
+  .tg{white-space:nowrap;font-size:12px;padding:5px 9px}
+  .world label{white-space:nowrap}
+  main{padding:10px 8px 30px}
+  .demo-steps{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+  .demo-steps .btn{white-space:nowrap}
+  .demo-steps>span,.demo-steps>b{white-space:nowrap}
+  /* навігатор — на весь екран, без рамки-мокапа */
+  .phone{width:100%;height:auto;border-radius:0;padding:0;background:none;box-shadow:none}
+  .screen{border-radius:16px;height:auto;min-height:72vh;border:1px solid var(--line)}
+  .ph-st{display:none}
+  .ph-body{overflow:visible;padding:10px 12px 14px}
+  .navarrow{font-size:72px}
+  .dead{border-radius:16px}
+  .mapinfo{font-size:11px}
+  .legend{font-size:11px;gap:8px}
+  .sv{grid-template-columns:1fr}
+  .scene{min-height:220px;padding:34px 10px 14px}
+  .plate{width:100%;max-width:320px}
+  .panel{padding:11px}
+  .kpis{gap:6px}
+  .kpi b{font-size:19px}
+  .counters{grid-template-columns:repeat(3,1fr)}
+  .counters div:nth-child(n+4){grid-column:span 1}
+  .bar{grid-template-columns:1fr 60px;row-gap:2px}
+  .bar>span{grid-column:1/-1;font-size:12px}
+  .layers{font-size:12px;gap:8px}
+  .doc{padding:16px 14px;border-radius:10px}
+  .doc h1{font-size:22px}
+  .doc h2{font-size:18px}
+  .doc p,.doc li{font-size:14px}
+  .arch{min-width:640px}
+  .archwrap{overflow-x:auto}
+  table.t{font-size:12px}
+  table.t th,table.t td{padding:5px 6px}
+  .detail .kv{grid-template-columns:1fr}
+  .toast{max-width:92vw;bottom:10px;font-size:13px}
+}
+.res-grid>*,.ctr-grid>*,.sim-grid>*,.two>*{min-width:0}
+.mapbox.night .osm .park{fill:#1c2a20}
+.mapbox.night .osm .water{fill:#1d3347}
+#plan ol,#probs .t,#probs .d{overflow-wrap:anywhere}
+@media (max-width:1000px){ header{position:static} }
+/* ---------- PWA ---------- */
+.tg.install{background:#22c55e;color:#06210f;border-color:#22c55e;font-weight:700}
+.install-hint{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:100;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #0004;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.install-hint[hidden]{display:none}
+.ios-share{font-weight:700;color:#2563eb}
+@media (display-mode: standalone){ header{padding-top:env(safe-area-inset-top)} main{padding-bottom:calc(30px + env(safe-area-inset-bottom))} }
