@@ -135,7 +135,7 @@
     host.appendChild(zoom);
     const filter = document.createElement('div');
     filter.className = 'map-filter';
-    filter.innerHTML = [['signs', 'Стрілки'], ['shelters', 'Укриття'], ['lm', 'Орієнтири'], ['blocked', 'Перекриття'], ['names', 'Вулиці']]
+    filter.innerHTML = [['signs', 'Знаки'], ['shelters', 'Укриття'], ['lm', 'Орієнтири'], ['blocked', 'Перекриття'], ['names', 'Вулиці']]
       .map(([k, t]) => '<label><input type="checkbox" data-layer="' + k + '" checked>' + t + '</label>').join('');
     filter.addEventListener('change', ev => host.classList.toggle('hide-' + ev.target.dataset.layer, !ev.target.checked));
     host.appendChild(filter);
@@ -158,7 +158,7 @@
       const markerTransform = base ? base + ' scale(' + inverse + ')' : 'translate(' + x + ' ' + y + ') scale(' + inverse + ') translate(' + -x + ' ' + -y + ')';
       if (markerTransform) marker.setAttribute('transform', markerTransform); else marker.removeAttribute('transform');
     });
-    const applyZoom = () => { svg.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'; scaleMarkers(); };
+    const applyZoom = () => { svg.style.setProperty('--zk', (scale >= 2 ? 1.8 : 1) / scale); host.classList.toggle('near', scale >= 2); svg.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'; scaleMarkers(); };
     const clampScale = next => Math.max(0.65, Math.min(4, next));
     const setZoomAt = (next, clientX, clientY) => {
       const rect = host.getBoundingClientRect(), ratio = clampScale(next) / scale;
@@ -194,7 +194,7 @@
             if (pointers.size === 1 && drag && drag.id === ev.pointerId && !drag.moved) {
               longPressFired = true; suppressMapClick = true; setMapPoint(ev.clientX, ev.clientY, h.pin);
             }
-          }, 600);
+          }, 1500);
         }
       }
       if (pointers.size === 2) {
@@ -238,13 +238,19 @@
     const L = {}; ['gaps', 'flow', 'access', 'blocked', 'route', 'signs', 'shelters', 'marks', 'agents'].forEach(k => { L[k] = svg.querySelector('.L-' + k); });
     svg.addEventListener('click', ev => {
       if (suppressMapClick) { ev.preventDefault(); ev.stopPropagation(); return; }
-      const t = ev.target;
+      const t = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
       const sh = t.closest('[data-sh]'); if (sh && h.shelter) return h.shelter(sh.getAttribute('data-sh'));
       const sg = t.closest('[data-sg]'); if (sg && h.sign) return h.sign(sg.getAttribute('data-sg'));
       const e = t.closest('[data-e]'); if (e && h.edge) return h.edge(e.getAttribute('data-e'));
       if (h.point) setMapPoint(ev.clientX, ev.clientY, h.point);
     });
-    return { svg, L, host, scaleMarkers };
+    const focus = (x, y, s) => {
+      scale = clampScale(s); panX = panY = 0; applyZoom();
+      const p = svg.createSVGPoint(); p.x = x; p.y = y;
+      const q = p.matrixTransform(svg.getScreenCTM()), rect = host.getBoundingClientRect();
+      panX = rect.left + rect.width / 2 - q.x; panY = rect.top + rect.height / 2 - q.y; applyZoom();
+    };
+    return { svg, L, host, scaleMarkers, focus };
   }
   function drawShelters(map, shelters, extra, o) {
     o = o || {};
@@ -368,8 +374,8 @@
     h += '<div class="loc"><b>Місце:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
       (r.loc === 'pin' ? 'Зафіксована точка' : r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : r.geoAcc ? 'GPS, точність ±' + r.geoAcc + ' м' : 'Приклад позиції: геолокацію ще не отримано') + '</small>' +
       (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Введіть код найближчого знака (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
-      '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. Б-07"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
-      '<small style="display:block;margin-top:4px">Торкніться карти або введіть код знака</small></div>';
+      '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. S-04"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
+      '<small style="display:block;margin-top:4px">Утримуйте карту (на ПК — ПКМ) або введіть код знака</small></div>';
     h += '<div style="font-size:12.5px;font-weight:600;margin-top:6px">Маршрут для</div><div class="chips">' +
       Object.entries(SP.PROFILES).map(([k, p]) => '<button class="chip ' + (r.profile === k ? 'on' : '') + '" data-a="prof" data-v="' + k + '">' + p.label + '</button>').join('') + '</div>';
     h += '<button class="bigbtn" data-a="find">Знайти укриття</button>';
@@ -429,7 +435,7 @@
       const sg = S.signs.signs.find(g => g.code.toUpperCase() === v);
       if (sg && r.pin) { r.codeMsg = 'Спочатку приберіть зафіксовану точку'; }
       else if (sg) { r.node = sg.node; r.loc = 'sign'; r.codeMsg = 'Знак ' + sg.code + ': ' + nodeName(sg.node); r.navNode = null; }
-      else r.codeMsg = 'Код не знайдено. Він надрукований унизу знака «УКРИТТЯ».';
+      else if (!(app.square && app.square(v))) r.codeMsg = 'Код не знайдено. Він надрукований унизу знака «УКРИТТЯ».';
     }
     if (a === 'find') { r.exclude = []; r.navNode = null; computeRoute(); r.screen = 'result'; r.showHidden = false; if (r.speak && r.route.go) speak(['Найближче перевірене укриття:', SP.spoken(r.route.go.s.name), SP.sayDist(r.route.go.d)]); }
     if (a === 'home') { r.screen = 'home'; r.route = null; r.navNode = null; }
@@ -871,7 +877,7 @@
     if (tab === 'sim' && !sim) { sim = new SP.Sim(simCtx(), SP.SCENARIOS.find(s => s.id === simSel), { n: 300 }); drawAgents(); }
     refresh();
   });
-  function refresh() {
+  function refresh() { if (app.onRefresh) app.onRefresh();
     renderWorld();
     const r = R();
     if (r.route && r.screen !== 'home') {
@@ -923,15 +929,22 @@
       { enableHighAccuracy: true, maximumAge: 10000 });
   }
 
+  function setPin(n, x, y) {
+    const r = R(); if (r.phys) return;
+    const prev = r.pin || { node: r.node, loc: r.loc };
+    r.pin = { node: prev.node, loc: prev.loc, x, y }; moveTo(n, 'pin');
+  }
+  function unpin() {
+    const r = R(); if (!r.pin) return;
+    const prev = lastGeo || r.pin; r.pin = null; moveTo(prev.node, prev.loc);
+  }
+  let app = {};
+
   reset();
   resMap = buildMap($('#resMap'), {
-    pin: (n, x, y) => {
-      const r = R(); if (r.phys) return;
-      if (r.pin) { const prev = lastGeo || r.pin; r.pin = null; moveTo(prev.node, prev.loc); toast('Фіксовану точку прибрано'); }
-      else { r.pin = { node: r.node, loc: r.loc, x, y }; moveTo(n, 'pin'); toast('Точку зафіксовано'); }
-    },
+    pin: (n, x, y) => { if (!R().phys && app.onHold) app.onHold(n, x, y); },
     sign: id => { const g = S.signs.signs.find(item => item.id === id), ptr = g && SP.pointer(g, SP.PROFILES[R().profile].access); if (g && ptr) toast('Знак ' + g.code + ' → ' + shById(ptr.target).name); },
-    shelter: id => { const s = shById(id); toast(s.name + ' — ' + SP.STATES[SP.assess(s, appView().extraAge).state].label); }
+    shelter: id => { if (app.onShelter) app.onShelter(id); }
   });
   ctrMap = buildMap($('#ctrMap'), {
     shelter: id => ctrSelect('shelter', id), sign: id => ctrSelect('sign', id), edge: id => ctrSelect('edge', id)
@@ -940,6 +953,7 @@
   renderDemo(); renderSimList();
   refresh();
   startGeo();
+  if (window.SP_MAP === 'vin') app = window.SP_APP = { SP, D, N, graph, BOX, map: resMap, R, S: () => S, shById, moveTo, setPin, unpin, refresh, toast };
   if (window.SP_FULL) { document.querySelectorAll('#tabs .extra').forEach(b => { b.hidden = false; }); setTimeout(() => computeResults(false), 300); }
   window.SP_onVoices = () => renderPhone();
 })();
