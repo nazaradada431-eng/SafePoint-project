@@ -748,6 +748,7 @@
   let tab = 'res';
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
+    if (b.dataset.tab === 'ctr' && window.matchMedia('(max-width: 1000px)').matches) return;
     tab = b.dataset.tab;
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));

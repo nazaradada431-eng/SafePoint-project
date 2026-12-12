@@ -1,10 +1,10 @@
 /* SafePoint service worker: офлайн-робота після першого відкриття.
  * Оболонка застосунку і карта кешуються; при наявності мережі файли тихо оновлюються у фоні.
  * Змініть VERSION після оновлення файлів, щоб примусово оновити кеш. */
-const VERSION = 'safepoint-v1';
+const VERSION = 'safepoint-v3';
 const CORE = ['./', 'index.html', 'manifest.json', 'css/style.css',
   'js/data.js', 'js/data-vinnytsia.js', 'js/engine.js', 'js/sim.js', 'js/voice.js', 'js/app.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'Logo/Logo.jpg'];
 const OPTIONAL = ['js/voice-pack.js'];
 
 self.addEventListener('install', e => {
