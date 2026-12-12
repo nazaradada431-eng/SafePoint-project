@@ -145,10 +145,10 @@
     const scaleMarkers = () => svg.querySelectorAll('.sh,.sg').forEach(marker => {
       const base = marker.dataset.baseTransform === undefined ? (marker.getAttribute('transform') || '') : marker.dataset.baseTransform;
       marker.dataset.baseTransform = base;
-      // размер значков: max отдаление (0.65) = 8.55, обычный вид (1) = 4, max приближение (4) = 2.85
-      const visibleSize = scale <= 1 ? 4 + ((1 - scale) / 0.35) * 4.55 : 4 - ((scale - 1) / 3) * 1.15;
+      // укрытия: max отдаление (0.65) = 4.3, обычный вид (1) = 3.2, max приближение (4) = 2.85; стрелки всегда 4.3
+      const visibleSize = scale <= 1 ? 3.2 + ((1 - scale) / 0.35) * 1.1 : 3.2 - ((scale - 1) / 3) * 0.35;
       svg.style.setProperty('--lk', 1 / visibleSize); // подписи укрытий не растут вместе со значками
-      const inverse = visibleSize / scale, x = +(marker.dataset.zoomX || 0), y = +(marker.dataset.zoomY || 0);
+      const inverse = (marker.classList.contains('sg') ? 4.3 : visibleSize) / scale, x = +(marker.dataset.zoomX || 0), y = +(marker.dataset.zoomY || 0);
       const markerTransform = base ? base + ' scale(' + inverse + ')' : 'translate(' + x + ' ' + y + ') scale(' + inverse + ') translate(' + -x + ' ' + -y + ')';
       if (markerTransform) marker.setAttribute('transform', markerTransform); else marker.removeAttribute('transform');
     });
@@ -358,7 +358,7 @@
     const gpsBad = S.net.gps === 'bad' && r.loc === 'gps';
     let h = '<div class="ph-h">Знайти укриття</div>' + dataBanner();
     h += '<div class="loc"><b>Місце:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
-      (r.loc === 'pin' ? 'Зафіксована точка' : r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : 'GPS, точність ±8 м') + '</small>' +
+      (r.loc === 'pin' ? 'Зафіксована точка' : r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : r.geoAcc ? 'GPS, точність ±' + r.geoAcc + ' м' : 'Приклад позиції: геолокацію ще не отримано') + '</small>' +
       (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Введіть код найближчого знака (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
       '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. Б-07"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
       '<small style="display:block;margin-top:4px">Торкніться карти або введіть код знака</small></div>';
@@ -878,12 +878,46 @@
     refresh();
   }
 
+  /* ---------- Геопозиция: обновляется по GPS и без интернета ---------- */
+  const GEO_KEY = 'sp_last_geo';
+  // границы карты — те же, что в tools/osm_to_data.py
+  const BOX = { lon0: 28.4166, lat0: 49.2196, lon1: 28.4356, lat1: 49.2306 };
+  let lastGeo = null, rawGeo = null, outsideShown = false;
+  function useGeo() {
+    const r = R();
+    if (!lastGeo || r.pin || r.phys || r.loc === 'sign' || r.screen === 'nav') return;
+    r.geoAcc = lastGeo.acc;
+    if (r.node !== lastGeo.node) moveTo(lastGeo.node, 'gps'); else refresh();
+  }
+  function syncGeo() {
+    if (!rawGeo) return;
+    const { latitude: lat, longitude: lon, accuracy } = rawGeo;
+    if (lat < BOX.lat0 || lat > BOX.lat1 || lon < BOX.lon0 || lon > BOX.lon1) {
+      if (!outsideShown) { outsideShown = true; toast('Ви за межами карти — позицію не оновлено'); }
+      return;
+    }
+    const x = (lon - BOX.lon0) / (BOX.lon1 - BOX.lon0) * D.W, y = (BOX.lat1 - lat) / (BOX.lat1 - BOX.lat0) * D.H;
+    let best = null, bd = Infinity;
+    Object.values(N).forEach(n => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } });
+    lastGeo = { node: best, loc: 'gps', acc: Math.round(accuracy) };
+    try { localStorage.setItem(GEO_KEY, JSON.stringify(lastGeo)); } catch (_) {}
+    useGeo();
+  }
+  function startGeo() {
+    if (window.SP_MAP !== 'vin') return;
+    try { const saved = JSON.parse(localStorage.getItem(GEO_KEY)); if (saved && N[saved.node]) { lastGeo = saved; useGeo(); } } catch (_) {}
+    if (!navigator.geolocation) return;
+    navigator.geolocation.watchPosition(
+      pos => { rawGeo = pos.coords; syncGeo(); },
+      err => { if (err.code === 1) toast('Доступ до геолокації заборонено'); },
+      { enableHighAccuracy: true, maximumAge: 10000 });
+  }
+
   reset();
   resMap = buildMap($('#resMap'), {
-    point: n => { const r = R(); if (r.phys || r.pin) return; moveTo(n, 'gps'); },
     pin: n => {
       const r = R(); if (r.phys) return;
-      if (r.pin) { const prev = r.pin; r.pin = null; moveTo(prev.node, prev.loc); toast('Фіксовану точку прибрано'); }
+      if (r.pin) { const prev = lastGeo || r.pin; r.pin = null; moveTo(prev.node, prev.loc); toast('Фіксовану точку прибрано'); }
       else { r.pin = { node: r.node, loc: r.loc }; moveTo(n, 'pin'); toast('Точку зафіксовано'); }
     },
     sign: id => { const g = S.signs.signs.find(item => item.id === id), ptr = g && SP.pointer(g, SP.PROFILES[R().profile].access); if (g && ptr) toast('Знак ' + g.code + ' → ' + shById(ptr.target).name); },
@@ -895,6 +929,7 @@
   simMap = buildMap($('#simMap'), {});
   renderDemo(); renderSimList();
   refresh();
+  startGeo();
   if (window.SP_FULL) { document.querySelectorAll('#tabs .extra').forEach(b => { b.hidden = false; }); setTimeout(() => computeResults(false), 300); }
   window.SP_onVoices = () => renderPhone();
 })();
