@@ -235,64 +235,64 @@
   function trustBadge(a) { return '<span class="badge" style="background:' + SP.STATES[a.state].color + '">' + SP.STATES[a.state].label + '</span>'; }
   function dataBanner() {
     const v = appView();
-    if (v.online) return '<div class="banner ok">● Онлайн · дані синхронізовано ' + nowStr() + '</div>';
-    return '<div class="banner warn"><b>Немає зв’язку.</b> Дані станом на ' + nowStr(S.offlineHours) + ' (' + SP.fmtAge(S.offlineHours) + ' тому). Статуси могли змінитися — маршрут має запасний варіант.' + (S.outbox.length ? '<br>📤 У черзі на відправку: ' + S.outbox.length : '') + '</div>';
+    if (v.online) return '<div class="banner ok">Онлайн · оновлено ' + nowStr() + '</div>';
+    return '<div class="banner warn">Офлайн · дані від ' + nowStr(S.offlineHours) + ' (' + SP.fmtAge(S.offlineHours) + '). Статуси могли змінитися.' + (S.outbox.length ? '<br>Очікують надсилання: ' + S.outbox.length : '') + '</div>';
   }
   function renderPhone() {
     const r = R(), el = $('#phone'), n = S.net;
     const bat = r.dead ? 0 : r.battery;
-    let h = '<div class="ph-st"><span>' + nowStr() + '</span><span>' + (n.internet ? '📶 4G' : '✕ немає мережі') + ' · ' + (n.gps === 'ok' ? '📍' : '📍?') + ' · 🔋' + bat + '%</span></div><div class="ph-body">';
+    let h = '<div class="ph-st"><span>' + nowStr() + '</span><span>' + (n.internet ? '4G' : '✕ немає мережі') + ' · ' + (n.gps === 'ok' ? 'GPS' : 'GPS?') + ' · заряд ' + bat + '%</span></div><div class="ph-body">';
     if (r.screen === 'home') h += phoneHome();
     else if (r.screen === 'result') h += phoneResult();
     else if (r.screen === 'nav') h += phoneNav();
     h += '</div>';
-    if (r.dead) h += '<div class="dead"><div class="bat">🪫</div><div style="color:#aaa;font-size:16px;font-weight:700">Телефон розрядився</div><div>Переходьте на фізичну розмітку: зелені знаки «УКРИТТЯ» на перехрестях світяться в темряві.<br><br>Вигляд з вулиці — праворуч під картою →</div><button class="btn" data-a="charge" style="margin-top:14px">🔌 Зарядити (повернутись до демо)</button></div>';
+    if (r.dead) h += '<div class="dead"><div style="color:#aaa;font-size:16px;font-weight:700">Телефон розряджений</div><div>Скористайтеся вуличними знаками «УКРИТТЯ». Вигляд з вулиці — під картою.</div><button class="btn" data-a="charge" style="margin-top:14px">Повернути заряд</button></div>';
     el.innerHTML = h;
   }
   function phoneHome() {
     const r = R();
     const gpsBad = S.net.gps === 'bad' && r.loc === 'gps';
-    let h = '<div class="ph-h">🛡 SafePoint</div><div class="muted" style="font-size:12.5px">Навігація до укриттів громади</div>' + dataBanner();
-    h += '<div class="loc"><b>📍 Ви тут:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
-      (r.loc === 'sign' ? '✓ визначено за кодом знака (без GPS)' : gpsBad ? '<span style="color:#b45309">⚠ GPS нестабільний, похибка ±120 м</span>' : 'GPS, точність ±8 м') + '</small>' +
-      (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Позиція може бути неточною. Введіть код найближчого знака «УКРИТТЯ» (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
+    let h = '<div class="ph-h">Знайти укриття</div>' + dataBanner();
+    h += '<div class="loc"><b>Місце:</b> ' + esc(nodeName(appNode())) + '<br><small>' +
+      (r.loc === 'sign' ? 'За кодом знака' : gpsBad ? '<span style="color:#b45309">GPS неточний · похибка до 120 м</span>' : 'GPS, точність ±8 м') + '</small>' +
+      (gpsBad ? '<div class="banner warn" style="margin:6px 0 0">Введіть код найближчого знака (напр. ' + esc((S.signs.byNode[r.node] || S.signs.signs[0]).code) + ').</div>' : '') +
       '<div class="codein"><input id="codeIn" placeholder="Код знака, напр. Б-07"><button class="btn sm" data-a="code">Визначити</button></div>' + (r.codeMsg ? '<small>' + esc(r.codeMsg) + '</small>' : '') +
-      '<small style="display:block;margin-top:4px">або торкніться карти праворуч, щоб змінити місце</small></div>';
-    h += '<div style="font-size:12.5px;font-weight:600;margin-top:6px">Мої потреби</div><div class="chips">' +
-      Object.entries(SP.PROFILES).map(([k, p]) => '<button class="chip ' + (r.profile === k ? 'on' : '') + '" data-a="prof" data-v="' + k + '">' + ({ standard: '🚶', elderly: '🧓', wheelchair: '♿', stroller: '👶', lowvision: '👁' }[k]) + ' ' + p.label + '</button>').join('') + '</div>';
+      '<small style="display:block;margin-top:4px">Торкніться карти або введіть код знака</small></div>';
+    h += '<div style="font-size:12.5px;font-weight:600;margin-top:6px">Маршрут для</div><div class="chips">' +
+      Object.entries(SP.PROFILES).map(([k, p]) => '<button class="chip ' + (r.profile === k ? 'on' : '') + '" data-a="prof" data-v="' + k + '">' + p.label + '</button>').join('') + '</div>';
     h += '<button class="bigbtn" data-a="find">Знайти укриття</button>';
     const vs = SP.voiceStatus();
-    h += '<div class="voice">🔊 Голос: ' + esc(vs.label) + (vs.mode === 'none' ? ' — підказки лише текстом' : '') + ' <button class="btn sm" data-a="testVoice">Перевірити</button></div>';
-    h += '<div class="disc">SafePoint не оповіщає про повітряну тривогу. Сигнали тривоги — лише з офіційних каналів цивільного захисту.</div>';
+    h += '<div class="voice"><button class="btn sm" data-a="testVoice">Тест голосу</button></div>';
+    h += '<div class="disc">Не сповіщає про тривогу. Стежте за офіційними каналами.</div>';
     return h;
   }
   function shelterCard(x, main) {
     const sp = SP.PROFILES[R().profile].speed, s = x.s;
     return '<div class="card ' + (main ? 'main' : '') + '" style="' + (main ? 'border-color:' + SP.STATES[x.a.state].color : '') + '">' + trustBadge(x.a) +
       '<h3>' + esc(s.name) + '</h3><div class="kv"><b>Відстань</b><span>' + m(x.d) + ' · ~' + Math.max(1, Math.round(x.d / sp / 60)) + ' хв пішки</span>' +
-      '<b>Вхід</b><span>' + esc(s.entrance.label) + (s.accessible ? ' ♿' : '') + ' — ' + esc(s.entrance.notes) + '</span>' +
+      '<b>Вхід</b><span>' + esc(s.entrance.label) + (s.accessible ? ' · доступний' : '') + '</span>' +
       (main ? '<b>Місткість</b><span>' + s.capacity + ' осіб</span><b>Є</b><span>' + esc(s.facilities.join(', ') || '—') + '</span>' : '') + '</div>' +
-      (main ? '<div style="font-size:12px;font-weight:700;margin-top:8px">Чому сюди:</div><ul class="reasons">' + x.a.reasons.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') + '</div>';
+      (main ? '<div class="reasons">' + esc(x.a.reasons[0] || '') + '</div>' : '') + '</div>';
   }
   function phoneResult() {
     const r = R(), rt = r.route;
     let h = '<button class="btn sm" data-a="home">← Назад</button>' + dataBanner();
-    if (S.net.gps === 'bad' && r.loc === 'gps') h += '<div class="banner warn">⚠ GPS нестабільний: маршрут побудовано від приблизної позиції (' + esc(nodeName(appNode())) + '). <a href="#" data-a="home">Уточніть кодом знака</a> — він на кожному знаку «УКРИТТЯ».</div>';
+    if (S.net.gps === 'bad' && r.loc === 'gps') h += '<div class="banner warn">GPS неточний. Маршрут від приблизної позиції (' + esc(nodeName(appNode())) + '). <a href="#" data-a="home">Введіть код знака</a>.</div>';
     if (!rt.go) {
-      h += '<div class="banner bad"><b>Немає підтвердженого доступного укриття.</b><br>Система не скеровує до неперевірених приміщень. Скористайтеся правилом двох стін (за рекомендацією ДСНС): приміщення без вікон, відокремлене від вулиці двома капітальними стінами (коридор, ванна).</div>';
+      h += '<div class="banner bad"><b>Немає перевіреного доступного укриття.</b><br>Оберіть внутрішнє приміщення без вікон, за двома стінами від вулиці.</div>';
     } else {
-      if (rt.fallbackOnly) h += '<div class="banner bad"><b>Підтверджених укриттів поруч немає.</b> Нижче — найкращий варіант із неповними даними. Будьте готові піти до запасного.</div>';
-      else if (rt.go.a.state === 'stale') h += '<div class="banner warn">Статус цього укриття давно не підтверджувався. Маємо запасний варіант.</div>';
+      if (rt.fallbackOnly) h += '<div class="banner bad"><b>Немає підтверджених укриттів поруч.</b> Перевірте запасний варіант.</div>';
+      else if (rt.go.a.state === 'stale') h += '<div class="banner warn">Статус застарів · є запасний варіант.</div>';
       h += shelterCard(rt.go, true);
       if (rt.alt) h += '<div style="font-size:12px;font-weight:700;margin-top:6px">Запасне — якщо основне зачинене:</div>' + shelterCard(rt.alt, false);
-      h += '<button class="bigbtn" data-a="nav">▶ Почати навігацію</button><div class="row"><button class="btn" data-a="say">🔊 Озвучити маршрут</button><button class="btn" data-a="hidden">' + (r.showHidden ? 'Сховати' : 'Інші локації') + '</button></div>';
+      h += '<button class="bigbtn" data-a="nav">Почати маршрут</button><div class="row"><button class="btn" data-a="say">Озвучити</button><button class="btn" data-a="hidden">' + (r.showHidden ? 'Сховати' : 'Інші локації') + '</button></div>';
     }
     if (r.showHidden && rt.hidden.length) {
       h += '<div class="card"><b>Не рекомендовано системою</b><ul class="hidden-list">' + rt.hidden.map(x => '<li><b>' + esc(x.s.name) + '</b> ' + (isFinite(x.d) ? m(x.d) : 'недосяжно') + ' — ' + (r.exclude.includes(x.s.id) ? 'ви повідомили, що зачинено' : !x.fits ? 'вхід недоступний для вашого профілю (' + esc(x.s.entrance.label) + ')' : !isFinite(x.d) ? 'немає доступного маршруту' : esc(x.a.reasons[0])) + '</li>').join('') + '</ul></div>';
     }
     return h;
   }
-  const ARW = { straight: '⬆', left: '⬅', right: '➡', arrive: '🛡' };
+  const ARW = { straight: '↑', left: '←', right: '→', arrive: '✓' };
   function phoneNav() {
     const r = R(), rt = r.route, st = rt.steps[r.step];
     const remain = rt.steps.slice(r.step).reduce((a, s) => a + (s.dist || 0), 0);
@@ -302,9 +302,9 @@
       h += '<button class="bigbtn" data-a="inside">✓ Я в укритті</button><button class="bigbtn red" data-a="closedhere">✕ Двері зачинені</button>';
       if (rt.alt) h += '<div class="muted" style="font-size:12px;text-align:center">Запасне: ' + esc(rt.alt.s.name) + ', ' + m(rt.alt.d) + ' від старту</div>';
     } else h += '<button class="bigbtn" data-a="next">Далі ▸</button>';
-    h += '<div class="row" style="justify-content:center"><button class="btn" data-a="sayStep">🔊 Повторити</button><label class="row" style="font-size:12px"><input type="checkbox" data-a="autospeak" ' + (r.speak ? 'checked' : '') + '> автоголос</label></div>';
-    h += '<ol style="font-size:12px;padding-left:18px;margin-top:10px">' + rt.steps.map((s, i) => '<li style="' + (i === r.step ? 'font-weight:700' : i < r.step ? 'color:#999' : '') + '">' + esc(s.text) + '</li>').join('') + '</ol>';
-    h += '<div class="row" style="margin-top:8px"><button class="btn sm" data-a="stop">Завершити</button><button class="btn sm danger" data-a="die">🪫 Телефон розрядився</button></div>';
+    h += '<div class="row" style="justify-content:center"><button class="btn" data-a="sayStep">Повторити</button><label class="row" style="font-size:12px"><input type="checkbox" data-a="autospeak" ' + (r.speak ? 'checked' : '') + '> автоголос</label></div>';
+    h += '<details class="route-steps"><summary>Усі кроки · ' + rt.steps.length + '</summary><ol style="font-size:12px;padding-left:18px;margin-top:10px">' + rt.steps.map((s, i) => '<li style="' + (i === r.step ? 'font-weight:700' : i < r.step ? 'color:#999' : '') + '">' + esc(s.text) + '</li>').join('') + '</ol></details>';
+    h += '<div class="row" style="margin-top:8px"><button class="btn sm" data-a="stop">Завершити</button><button class="btn sm danger" data-a="die">Розрядився телефон</button></div>';
     return h;
   }
   $('#phone').addEventListener('click', e => {
@@ -428,7 +428,7 @@
   function renderStreet() {
     const el = $('#street'), r = R();
     if (!r.phys) {
-      el.innerHTML = '<h3>🪧 Фізична розмітка — вигляд з вулиці</h3><p class="muted">Покаже, що бачить людина без смартфона. Натисніть «🪫 Телефон розрядився» під час навігації або кнопку нижче.</p><button class="btn" data-p="start">Почати без телефону з поточного місця</button>';
+      el.innerHTML = '<h3>Вуличні знаки</h3><p class="muted">Як дістатися без смартфона.</p><button class="btn" data-p="start">Почати без телефону з поточного місця</button>';
       return;
     }
     const p = r.phys, st = physState(), night = !S.net.power;
@@ -463,8 +463,8 @@
       if (st.blockedNext) scene += '<div class="rule" style="background:#fde8e8;border-color:#dc2626;color:#8a1c1c">⛔ Знак веде через перекриту ділянку (завали). Обхід — сусідньою вулицею. <i>Центр управління має створити накладку.</i></div>';
       btn = '<button class="btn pri" data-p="go">' + (st.readable && !st.blockedNext ? 'Йти за знаком ▸' : 'Йти ▸') + '</button>';
     }
-    el.innerHTML = '<div class="row" style="justify-content:space-between"><h3 style="margin:0">🪧 Без телефону — вигляд з вулиці ' + (night ? '<small>(ніч, світла немає: знаки фотолюмінесцентні)</small>' : '') + '</h3><button class="btn sm" data-p="exit">Закрити</button></div>' +
-      '<div class="sv" style="margin-top:10px"><div class="scene ' + (night ? 'night' : '') + '"><div class="where">📍 ' + esc(nodeName(p.node)) + '</div>' + scene + '<div class="row">' + btn + '</div></div>' +
+    el.innerHTML = '<div class="row" style="justify-content:space-between"><h3 style="margin:0">Без телефону — вигляд з вулиці ' + (night ? '<small>(ніч, світла немає: знаки фотолюмінесцентні)</small>' : '') + '</h3><button class="btn sm" data-p="exit">Закрити</button></div>' +
+      '<div class="sv" style="margin-top:10px"><div class="scene ' + (night ? 'night' : '') + '"><div class="where">' + esc(nodeName(p.node)) + '</div>' + scene + '<div class="row">' + btn + '</div></div>' +
       '<div><div class="stat3"><div><b>' + m(p.dist) + '</b><small>пройдено</small></div><div><b>' + p.wrong + '</b><small>помилк. поворотів</small></div><div><b>' + (p.trail.length - 1) + '</b><small>перехресть</small></div></div>' +
       (info ? '<p>' + info + '</p>' : '') + '<b style="font-size:12px">Хронологія</b><ol class="physlog">' + p.log.map(l => '<li>' + esc(l) + '</li>').join('') + '</ol></div></div>';
   }
@@ -504,7 +504,7 @@
       '<button class="btn" data-d="2">2 · Немає інтернету</button>' +
       '<button class="btn" data-d="3">3 · «' + esc(D.closedLabel) + '» недоступне</button>' +
       '<button class="btn" data-d="4">4 · Блекаут: телефон розрядився</button>' +
-      '<button class="btn" data-d="5">5 · ♿ Крісло колісне</button>' +
+      '<button class="btn" data-d="5">5 · Без сходів</button>' +
       '<span class="muted" style="font-size:12px">Кожен сценарій будує маршрут від перехрестя ' + esc(N[D.start].name) + '</span>';
   }
   $('#demoSteps').addEventListener('click', e => {
@@ -548,7 +548,7 @@
     const probs = SP.problems({ graph, shelters: sh, signsData: S.signs, blocked: S.blocked });
     $('#probCount').textContent = '(' + probs.length + ')';
     $('#probs').innerHTML = probs.map((p, i) => '<div class="prob ' + p.sev + '"><div class="t" data-sel="' + p.kind + ':' + (p.ref || '') + '">' + esc(p.title) + '</div><div class="d">' + esc(p.detail) + '</div><div class="row">' +
-      p.acts.map(a => '<button class="btn sm" data-act="' + a[0] + '" data-ref="' + (p.ref || '') + '">' + esc(a[1]) + '</button>').join('') + '</div></div>').join('') || '<p class="muted">Проблем немає 🎉</p>';
+      p.acts.map(a => '<button class="btn sm" data-act="' + a[0] + '" data-ref="' + (p.ref || '') + '">' + esc(a[1]) + '</button>').join('') + '</div></div>').join('') || '<p class="muted">Проблем немає</p>';
     // layers
     const Ly = S.ctr.layers;
     $('#layers').innerHTML = '<b>Шари:</b>' + [['signs', 'Знаки'], ['gaps', 'Прогалини покриття'], ['access', 'Бар’єри доступності'], ['flow', 'Потоки (де дублювати)']].map(([k, l]) => '<label><input type="checkbox" data-ly="' + k + '" ' + (Ly[k] ? 'checked' : '') + '>' + l + '</label>').join('') + '<span class="muted">Клік по вулиці — перекрити/відкрити ділянку</span>';
