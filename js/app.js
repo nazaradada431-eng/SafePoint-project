@@ -133,15 +133,31 @@
     zoom.className = 'map-zoom';
     zoom.innerHTML = '<button type="button" data-zoom="in" aria-label="Приблизить карту">+</button><button type="button" data-zoom="out" aria-label="Отдалить карту">−</button><button type="button" data-zoom="reset" aria-label="Сбросить масштаб">Сброс</button>';
     host.appendChild(zoom);
-    let scale = 1, panX = 0, panY = 0, drag = null, pinch = null, suppressMapClick = false;
-    const applyZoom = () => { svg.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'; };
-    const clampScale = next => Math.max(1, Math.min(4, next));
+    let scale = 1, panX = 0, panY = 0, drag = null, pinch = null, suppressMapClick = false, longPressTimer = null, longPressFired = false;
+    const setMapPoint = (clientX, clientY) => {
+      if (!h.point) return;
+      const pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let best = null, bd = 1e9;
+      Object.values(N).forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } });
+      h.point(best);
+    };
+    const scaleMarkers = () => svg.querySelectorAll('.sh,.sg').forEach(marker => {
+      const base = marker.dataset.baseTransform === undefined ? (marker.getAttribute('transform') || '') : marker.dataset.baseTransform;
+      marker.dataset.baseTransform = base;
+      const visibleSize = scale <= 1 ? 1.25 + ((1 - scale) / 0.35) * 1.6 : 1.25 - ((scale - 1) / 3) * 0.1;
+      const inverse = visibleSize / scale, x = +(marker.dataset.zoomX || 0), y = +(marker.dataset.zoomY || 0);
+      const markerTransform = base ? base + ' scale(' + inverse + ')' : (scale === 1 ? '' : 'translate(' + x + ' ' + y + ') scale(' + inverse + ') translate(' + -x + ' ' + -y + ')');
+      if (markerTransform) marker.setAttribute('transform', markerTransform); else marker.removeAttribute('transform');
+    });
+    const applyZoom = () => { svg.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'; scaleMarkers(); };
+    const clampScale = next => Math.max(0.65, Math.min(4, next));
     const setZoomAt = (next, clientX, clientY) => {
       const rect = host.getBoundingClientRect(), ratio = clampScale(next) / scale;
       const x = clientX - rect.left - rect.width / 2, y = clientY - rect.top - rect.height / 2;
       panX += (1 - ratio) * (x - panX); panY += (1 - ratio) * (y - panY);
       scale = clampScale(next);
-      if (scale === 1) panX = panY = 0;
+      if (scale <= 1) panX = panY = 0;
       applyZoom();
     };
     const setZoom = next => { const rect = host.getBoundingClientRect(); setZoomAt(next, rect.left + rect.width / 2, rect.top + rect.height / 2); };
@@ -152,14 +168,26 @@
       else { scale = 1; panX = 0; panY = 0; applyZoom(); }
     });
     host.addEventListener('wheel', ev => { ev.preventDefault(); setZoomAt(scale * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); }, { passive: false });
+    if (h.point) svg.addEventListener('contextmenu', ev => { ev.preventDefault(); setMapPoint(ev.clientX, ev.clientY); });
     const pointers = new Map();
     const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     svg.addEventListener('pointerdown', ev => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       svg.setPointerCapture(ev.pointerId);
-      if (pointers.size === 1) drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: panX, py: panY, moved: false };
+      if (pointers.size === 1) {
+        drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: panX, py: panY, moved: false };
+        if (ev.pointerType === 'touch' && h.point) {
+          longPressFired = false;
+          longPressTimer = setTimeout(() => {
+            if (pointers.size === 1 && drag && drag.id === ev.pointerId && !drag.moved) {
+              longPressFired = true; suppressMapClick = true; setMapPoint(ev.clientX, ev.clientY);
+            }
+          }, 2000);
+        }
+      }
       if (pointers.size === 2) {
+        clearTimeout(longPressTimer); longPressTimer = null;
         const [a, b] = [...pointers.values()], mid = midpoint(a, b);
         pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), scale, panX, panY, mid };
         drag = null; suppressMapClick = true;
@@ -168,13 +196,14 @@
     svg.addEventListener('pointermove', ev => {
       if (!pointers.has(ev.pointerId)) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (drag && drag.id === ev.pointerId && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 8) { clearTimeout(longPressTimer); longPressTimer = null; }
       if (pinch && pointers.size >= 2) {
         const [a, b] = [...pointers.values()], mid = midpoint(a, b), rect = host.getBoundingClientRect();
         const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), next = clampScale(pinch.scale * distance / pinch.distance);
         const ratio = next / pinch.scale, oldX = pinch.mid.x - rect.left - rect.width / 2, oldY = pinch.mid.y - rect.top - rect.height / 2;
         panX = pinch.panX + (1 - ratio) * (oldX - pinch.panX) + mid.x - pinch.mid.x;
         panY = pinch.panY + (1 - ratio) * (oldY - pinch.panY) + mid.y - pinch.mid.y;
-        scale = next; if (scale === 1) panX = panY = 0; applyZoom();
+        scale = next; if (scale <= 1) panX = panY = 0; applyZoom();
         return;
       }
       if (drag && drag.id === ev.pointerId) {
@@ -185,9 +214,11 @@
     });
     const endPointer = ev => {
       const wasPinching = !!pinch, wasDragging = !!(drag && drag.id === ev.pointerId && drag.moved);
+      clearTimeout(longPressTimer); longPressTimer = null;
       pointers.delete(ev.pointerId);
       if (pointers.size < 2) pinch = null;
-      if (wasPinching || wasDragging) { suppressMapClick = true; setTimeout(() => { suppressMapClick = false; }, 0); }
+      if (longPressFired) { longPressFired = false; setTimeout(() => { suppressMapClick = false; }, 500); }
+      else if (wasPinching || wasDragging) { suppressMapClick = true; setTimeout(() => { suppressMapClick = false; }, 0); }
       const remain = pointers.entries().next();
       if (remain.done) drag = null;
       else { const [id, point] = remain.value; drag = { id, x: point.x, y: point.y, px: panX, py: panY, moved: false }; }
@@ -200,36 +231,28 @@
       const sh = t.closest('[data-sh]'); if (sh && h.shelter) return h.shelter(sh.getAttribute('data-sh'));
       const sg = t.closest('[data-sg]'); if (sg && h.sign) return h.sign(sg.getAttribute('data-sg'));
       const e = t.closest('[data-e]'); if (e && h.edge) return h.edge(e.getAttribute('data-e'));
-      if (h.point) {
-        const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
-        const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-        let best = null, bd = 1e9; Object.values(N).forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } });
-        h.point(best);
-      }
+      if (h.point) setMapPoint(ev.clientX, ev.clientY);
     });
-    return { svg, L, host };
+    return { svg, L, host, scaleMarkers };
   }
   function drawShelters(map, shelters, extra, o) {
     o = o || {};
-    const view = map.svg.viewBox.baseVal, rect = map.svg.getBoundingClientRect();
-    const hitRadius = Math.max(14, Math.min(160, 22 / Math.min(rect.width / view.width, rect.height / view.height)));
     let s = '';
     shelters.forEach(sh => {
       const a = SP.assess(sh, extra), p = N[sh.node], x = p.x + sh.dx, y = p.y + sh.dy;
       const col = SP.STATES[a.state].color;
-      s += '<g class="sh" data-sh="' + sh.id + '"><circle class="hitbox" cx="' + x + '" cy="' + y + '" r="' + hitRadius + '"/><line x1="' + p.x + '" y1="' + p.y + '" x2="' + x + '" y2="' + y + '" stroke="' + col + '" stroke-width="2"/>' +
+      s += '<g class="sh" data-sh="' + sh.id + '" data-zoom-x="' + x + '" data-zoom-y="' + y + '"><line x1="' + p.x + '" y1="' + p.y + '" x2="' + x + '" y2="' + y + '" stroke="' + col + '" stroke-width="2"/>' +
         (o.sel === sh.id || o.hl === sh.id ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="20"/>' : '') +
         '<circle class="c" cx="' + x + '" cy="' + y + '" r="14" fill="' + col + '"/><text x="' + x + '" y="' + y + '">' + sh.code + '</text>' +
         (o.labels !== false ? '<text class="lbl" x="' + (x + (sh.dx > 0 ? 18 : -18)) + '" y="' + (y + 4) + '" style="text-anchor:' + (sh.dx > 0 ? 'start' : 'end') + '">' + esc(sh.name) + (sh.accessible ? ' ♿' : '') + '</text>' : '') +
         '<title>' + esc(sh.name + ' — ' + SP.STATES[a.state].label + '\n' + a.reasons.join('\n')) + '</title></g>';
     });
     map.L.shelters.innerHTML = s;
+    map.scaleMarkers();
   }
   function drawSigns(map, o) {
     o = o || {};
     if (!o.show) { map.L.signs.innerHTML = ''; return; }
-    const view = map.svg.viewBox.baseVal, rect = map.svg.getBoundingClientRect();
-    const hitRadius = Math.max(14, Math.min(160, 22 / Math.min(rect.width / view.width, rect.height / view.height)));
     let s = '';
     S.signs.signs.forEach(g => {
       const p = SP.pointer(g, !!o.acc), n = N[g.node];
@@ -238,11 +261,13 @@
       const cls = g.cond !== 'ok' ? (SP.signReadable(g) ? 'half' : 'dmg') : (g.overlay ? 'ovl' : 'ok');
       s += '<g class="sg ' + cls + (o.sel === g.id ? ' sel' : '') + '" data-sg="' + g.id + '" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + (ang * 180 / Math.PI).toFixed(0) + ')"><path d="M-7,-6 L8,0 L-7,6 Z"/>' + (g.dup ? '<circle r="2.4" cx="-10" cy="0" fill="#0f172a"/>' : '') + '<title>' + esc('Знак ' + g.code + ' → ' + shById(p.target).name + ', ' + m(p.dist) + (g.cond !== 'ok' ? ' (пошкоджено)' : '') + (g.overlay ? ' (накладка)' : '') + (g.dup ? ' · дубль' : '')) + '</title></g>';
     });
+    s = s.replace(/data-sg="([^"]+)" transform="([^"]+)"/g, 'data-sg="$1" data-zoom-x="0" data-zoom-y="0" transform="$2"');
     s = s.replace(/(<g class="sg[^"]*" data-sg="([^"]+)"[^>]*>)/g, (tag, id) => {
       const sign = S.signs.signs.find(item => item.id === id);
-      return tag + '<circle class="hitbox" r="' + hitRadius + '"/>' + (sign ? '<text class="sg-code" x="10" y="-9">' + esc(sign.code) + '</text>' : '');
+      return tag + (sign ? '<text class="sg-code" x="10" y="-9">' + esc(sign.code) + '</text>' : '');
     });
     map.L.signs.innerHTML = s;
+    map.scaleMarkers();
   }
   function drawBlocked(map, blocked) {
     let s = '';

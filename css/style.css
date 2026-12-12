@@ -68,7 +68,6 @@ svg.map{display:block;width:100%;height:auto;user-select:none}
 .sh .ring{fill:none;stroke:#111;stroke-width:2.5;stroke-dasharray:4 3}
 .sh .lbl{fill:#2b2b2b;font-size:12.5px;font-weight:700;text-anchor:start;paint-order:stroke;stroke:#ece6db;stroke-width:3px}
 .sg{cursor:pointer}
-.hitbox{fill:transparent;pointer-events:all;cursor:pointer}
 .sg path{stroke:#fff;stroke-width:1.2}
 .sg-code{opacity:0;fill:#10234b;font-size:11px;font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;pointer-events:none;transition:opacity .12s}
 .sg:hover .sg-code{opacity:1}
@@ -289,7 +288,10 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 @media (max-width:640px){
   html,body{font-size:14px}
   header{position:static}
-  .hd{padding:8px 10px;gap:8px}
+  .hd{display:grid;grid-template-columns:1fr;justify-items:center;padding:10px;gap:14px}
+  .hd .logo{grid-row:1;justify-self:center}
+  .hd nav.tabs{grid-row:2}
+  .hd .tg.install{grid-row:3;justify-self:center;margin:0}
   .logo small{display:none}
   nav.tabs{width:100%;overflow-x:auto;scrollbar-width:none}
   nav.tabs::-webkit-scrollbar{display:none}
