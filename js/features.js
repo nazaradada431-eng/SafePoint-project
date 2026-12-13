@@ -108,7 +108,7 @@
   /* --- квадратні знаки: кути перехресть + кожні ~60 м уздовж головних вулиць --- */
   const squares = [];
   const far = (x, y, d) => squares.every(q => Math.hypot(q.x - x, q.y - y) >= d);
-  const add = (x, y, node) => squares.push({ id: 'S-' + String(squares.length + 1).padStart(2, '0'), x: Math.round(x), y: Math.round(y), node });
+  const add = (x, y, node, e) => squares.push({ id: 'S-' + String(squares.length + 1).padStart(2, '0'), x: Math.round(x), y: Math.round(y), node, e });
   const main = D.edges.filter(e => e.cls === 'major' || e.cls === 'minor');
   [...new Set(main.flatMap(e => [e.a, e.b]))].filter(n => graph.adj[n].filter(a => a.e.cls !== 'foot' && a.e.cls !== 'steps').length >= 3)
     .forEach(n => { const x = N[n].x + 14, y = N[n].y - 14; if (far(x, y, 40)) add(x, y, n); });
@@ -118,7 +118,7 @@
       const [ax, ay] = g[i - 1], [bx, by] = g[i], len = Math.hypot(bx - ax, by - ay) || 1;
       for (let t = 0; t <= len; t += 4) {
         const x = ax + (bx - ax) * t / len - (by - ay) / len * 12, y = ay + (by - ay) * t / len + (bx - ax) / len * 12;
-        if (far(x, y, 55)) add(x, y, nearest(x, y));
+        if (far(x, y, 55)) add(x, y, nearest(x, y), e);
       }
     }
   });
@@ -139,23 +139,49 @@
     const q = squares.find(s => s.id === g.dataset.sq); dialog('<h3>Знак ' + q.id + '</h3>', [['Я тут', () => useSquare(q)]]);
   });
   /* --- стрілка на квадраті: куди йти до найближчого відкритого укриття --- */
+  // найближча до знака точка на його вулиці: i — відрізок ламаної, f — частка пройденого від e.a
+  function project(q) {
+    const g = SP.edgeGeom(graph, q.e.a, q.e.b);
+    let best = null, total = 0;
+    for (let i = 1; i < g.length; i++) {
+      const [ax, ay] = g[i - 1], dx = g[i][0] - ax, dy = g[i][1] - ay, len = Math.hypot(dx, dy);
+      const t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / (len * len || 1)));
+      const p = [ax + dx * t, ay + dy * t], off = Math.hypot(q.x - p[0], q.y - p[1]);
+      if (!best || off < best.off) best = { p, off, i, along: total + len * t };
+      total += len;
+    }
+    return Object.assign(best, { g, f: best.along / (total || 1) });
+  }
   function arrows() {
-    const acc = SP.PROFILES[A.R().profile].access;
-    const open = A.S().shelters.filter(s => SP.assess(s, 0).state !== 'closed' && s.fitness.status === 'fit' && (!acc || s.accessible));
-    const d = open.length ? graph.dijkstra(open.map(s => ({ node: s.node })), { blocked: A.S().blocked, accessible: acc }) : { prev: {} };
+    const acc = SP.PROFILES[A.R().profile].access, blocked = A.S().blocked;
+    const open = A.S().shelters.filter(s => SP.assess(s, 0).route !== 'never' && (!acc || s.accessible));
+    const d = graph.dijkstra(open.map(s => ({ node: s.node })), { blocked, accessible: acc });
     squares.forEach(q => {
       const arrow = sq.querySelector('[data-sq="' + q.id + '"] .ar');
-      let to = null, k = q.node;
-      const here = open.find(s => s.node === k);
-      if (here) to = xy(here);
-      else while (d.prev[k]) {
-        const next = d.prev[k], pts = SP.edgeGeom(graph, k, next);
-        to = pts.find(p => Math.hypot(p[0] - N[q.node].x, p[1] - N[q.node].y) >= 15);
-        if (to) break;
-        to = pts[pts.length - 1]; k = next;
+      // знак на розі (біля перехрестя) — маршрут від перехрестя;
+      // знак посеред вулиці — обираємо, в який її кінець коротше йти
+      let from = [N[q.node].x, N[q.node].y], k = q.node, pts = [];
+      const atCorner = Math.hypot(q.x - from[0], q.y - from[1]) <= 22;
+      if (!atCorner && q.e && graph.usable(q.e, { blocked, accessible: acc })) {
+        const pr = project(q), e = q.e;
+        const back = d.dist[e.a] + e.len * pr.f < d.dist[e.b] + e.len * (1 - pr.f);
+        from = pr.p; k = back ? e.a : e.b;
+        pts = back ? pr.g.slice(0, pr.i).reverse() : pr.g.slice(pr.i);
+      }
+      let to = null;
+      if (isFinite(d.dist[k])) {
+        // перша точка маршруту, достатньо далека, щоб напрямок був однозначним
+        const far15 = p => Math.hypot(p[0] - from[0], p[1] - from[1]) >= 15;
+        to = pts.find(far15);
+        while (!to && d.prev[k]) {
+          const next = d.prev[k];
+          to = SP.edgeGeom(graph, k, next).find(far15);
+          k = next;
+        }
+        if (!to) { const s = open.find(s => s.node === k); if (s) to = xy(s); }
       }
       arrow.style.display = to ? '' : 'none';
-      if (to) arrow.setAttribute('transform', 'rotate(' + Math.round(Math.atan2(to[1] - N[q.node].y, to[0] - N[q.node].x) * 180 / Math.PI) + ')');
+      if (to) arrow.setAttribute('transform', 'rotate(' + Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) * 180 / Math.PI) + ')');
     });
   }
   A.onRefresh = arrows;

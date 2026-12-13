@@ -140,6 +140,11 @@ nav.tabs button.on {
   color: #2563eb;
 }
 
+/* порожня панель вкладок не займає окремий рядок */
+.hd nav.tabs:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
 @media (max-width:1000px) {
   .hd {
     gap: 10px;
@@ -201,27 +206,27 @@ nav.tabs button.on {
 }
 
 @media (max-width:640px) {
+  /* один рядок: логотип ліворуч, кнопка встановлення праворуч */
   .hd {
-    display: grid;
-    grid-template-columns: 1fr;
-    justify-items: center;
     padding: 10px;
-    gap: 14px;
+    gap: 10px;
   }
 
   .hd .logo {
-    grid-row: 1;
-    justify-self: center;
-  }
-
-  .hd nav.tabs {
-    grid-row: 2;
+    order: 0;
   }
 
   .hd .tg.install {
-    grid-row: 3;
-    justify-self: center;
-    margin: 0;
+    order: 1;
+    margin-left: auto;
+  }
+
+  .hd nav.tabs {
+    order: 2;
+  }
+
+  .hd .world {
+    order: 3;
   }
 
   .logo small {
